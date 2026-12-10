@@ -54,24 +54,6 @@ Las hojas no limitan el número de marcas por pregunta. Si un examen tiene pregu
 3. Rellenar **completamente** el óvalo de la respuesta.
 4. Escribir el código del examen y el NIA, y rellenar las burbujas correspondientes.
 
-## Regenerar o modificar las hojas
-
-Las hojas se generan con Python y [ReportLab](https://www.reportlab.com/):
-
-```bash
-pip install reportlab
-python3 bubblesheet.py   # Hoja_respuestas_80.pdf (castellano, A–D)
-python3 variants.py      # versiones A–E y en valenciano
-```
-
-- `bubblesheet.py` contiene la plantilla base: medidas, posiciones y textos. Todas las medidas están en milímetros.
-- `variants.py` parte de esa plantilla y aplica las traducciones al valenciano y el cambio a 5 opciones.
-
-## Próximos pasos
-
-- Corrector por cámara que lea el código de examen, el NIA y las respuestas.
-- Generación de exámenes únicos por alumno/a en Moodle a partir de varios modelos, con su plantilla de soluciones por código de examen.
-
 ## Licencia
 
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.es). Puedes usar, adaptar y compartir estas hojas citando la autoría y manteniendo la misma licencia.
