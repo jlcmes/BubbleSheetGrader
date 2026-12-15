@@ -1,0 +1,12 @@
+#!/usr/bin/env python3
+"""Genera las cuatro hojas sin numerar (castellano/valenciano, 4/5 opciones)."""
+from bubblesheet import generate
+
+for out, lang, n in [
+    ("Hoja_respuestas_80.pdf", "es", 4),
+    ("Hoja_respuestas_80_ABCDE.pdf", "es", 5),
+    ("Full_respostes_80_ABCD.pdf", "va", 4),
+    ("Full_respostes_80_ABCDE.pdf", "va", 5),
+]:
+    generate(out, lang, n)
+    print("ok", out)

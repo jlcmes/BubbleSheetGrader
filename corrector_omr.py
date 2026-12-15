@@ -1,0 +1,751 @@
+#!/usr/bin/env python3
+"""
+Corrector automático de hojas de respuestas OMR (plantilla v1.1, 80 preguntas, 4 o 5 opciones).
+
+Todo se procesa en tu ordenador: no se envía nada a internet ni a ninguna IA y los datos
+personales de la hoja no se leen.
+
+FORMAS DE USO
+  1) Ventana en el navegador, con arrastrar y soltar (recomendada):
+         python3 corrector_omr.py
+  2) Consola, arrastrando los archivos a la ventana del terminal:
+         python3 corrector_omr.py --consola
+  3) Consola con parámetros (para automatizar):
+         python3 corrector_omr.py --claves claveA.jpg claveB.pdf --alumnos escaneos/ -o notas.xlsx
+
+CLAVES
+  La clave es una hoja rellenada con las respuestas correctas (la que tendría un 10).
+  Si hay varios modelos, marca en cada clave su burbuja de MODELO (A, B, C o D) y pásalas todas:
+  el corrector asigna a cada alumno la clave de su modelo. Con una sola clave, se corrige a
+  todos con ella.
+
+Dependencias: pip install opencv-python numpy pymupdf openpyxl
+"""
+import argparse
+import io
+import json
+import os
+import re
+import shlex
+import shutil
+import sys
+import tempfile
+import threading
+import zipfile
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
+
+import cv2
+import numpy as np
+
+VERSION = "1.1"
+HERE = Path(__file__).resolve().parent
+PPM = 10                                    # píxeles por mm de la hoja enderezada
+IMG_EXT = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".bmp", ".webp"}
+ALL_EXT = IMG_EXT | {".pdf"}
+MODELS = "ABCD"
+
+FILL_ON = 0.45                              # fracción de tinta para considerar marcada
+FILL_DOUBT = 0.25                           # entre DOUBT y ON: dudosa
+CROSS_CORNER = 0.30                         # tinta en esquina = trazo de X
+
+
+# =========================================================================== archivos
+def load_pages(path):
+    """Lista de (etiqueta, imagen en grises) de una foto o de cada página de un PDF."""
+    path = Path(path)
+    ext = path.suffix.lower()
+    if ext == ".pdf":
+        import pymupdf
+        pages = []
+        with pymupdf.open(path) as doc:
+            for i, page in enumerate(doc):
+                pix = page.get_pixmap(dpi=200, colorspace=pymupdf.csGRAY)
+                img = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width)
+                pages.append((f"{path.name} p{i + 1}" if len(doc) > 1 else path.name, img.copy()))
+        return pages
+    if ext in IMG_EXT:
+        img = cv2.imdecode(np.fromfile(str(path), dtype=np.uint8), cv2.IMREAD_GRAYSCALE)
+        if img is None:
+            raise ValueError("no se puede abrir la imagen")
+        return [(path.name, img)]
+    return []
+
+
+def expand_inputs(items):
+    files = []
+    for it in items:
+        p = Path(it)
+        if p.is_dir():
+            files += sorted(f for f in p.rglob("*") if f.suffix.lower() in ALL_EXT)
+        elif p.exists() and p.suffix.lower() in ALL_EXT:
+            files.append(p)
+    return files
+
+
+def parse_dropped(text):
+    """Convierte lo que pega el terminal al arrastrar archivos en una lista de rutas."""
+    text = text.strip()
+    if not text:
+        return []
+    if text.startswith("& "):                       # PowerShell
+        text = text[2:]
+    if os.name == "nt":
+        parts = re.findall(r'"([^"]+)"|\'([^\']+)\'|(\S+)', text)
+        paths = [a or b or c for a, b, c in parts]
+    else:
+        try:
+            paths = shlex.split(text)
+        except ValueError:
+            paths = text.split()
+    out = []
+    for p in paths:
+        if p.startswith("file://"):
+            p = unquote(urlparse(p).path)
+        out.append(p)
+    return out
+
+
+# =========================================================================== lector
+class SheetReader:
+    def __init__(self, folder=HERE):
+        self.layouts = {}
+        for f in sorted(Path(folder).glob("layout_omr_v*_*.json")):
+            with open(f, encoding="utf-8") as fh:
+                L = json.load(fh)
+            self.layouts[len(L["options"])] = L
+        if not self.layouts:
+            raise FileNotFoundError("No se encuentran los archivos layout_omr_v*.json junto al corrector")
+        base = next(iter(self.layouts.values()))
+        self.base = base
+        self.W, self.H = int(base["page_mm"][0] * PPM), int(base["page_mm"][1] * PPM)
+        params = cv2.aruco.DetectorParameters()
+        params.cornerRefinementMethod = cv2.aruco.CORNER_REFINE_SUBPIX
+        self.aruco = cv2.aruco.ArucoDetector(cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50), params)
+        self.qr = cv2.QRCodeDetector()
+
+    # ---- enderezar con las marcas ArUco
+    def rectify(self, gray):
+        h, w = gray.shape
+        scale = min(1.0, 3500 / max(h, w))
+        small = cv2.resize(gray, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA) if scale < 1 else gray
+        corners, ids, _ = self.aruco.detectMarkers(small)
+        src, dst = [], []
+        if ids is not None:
+            for c, i in zip(corners, ids.flatten()):
+                k = str(int(i))
+                if k in self.base["aruco"]:
+                    src.append(c[0][int(i)] / scale)
+                    dst.append(np.array(self.base["aruco"][k]) * PPM)
+        if len(src) == 4:
+            Mx = cv2.getPerspectiveTransform(np.float32(src), np.float32(dst))
+            return cv2.warpPerspective(gray, Mx, (self.W, self.H), flags=cv2.INTER_AREA, borderValue=255), ""
+        if len(src) == 3:
+            Mx = cv2.getAffineTransform(np.float32(src), np.float32(dst))
+            return (cv2.warpAffine(gray, Mx, (self.W, self.H), flags=cv2.INTER_AREA, borderValue=255),
+                    "falta una marca de esquina (lectura aproximada)")
+        return None, ("no se encuentran las marcas de las esquinas" if not src
+                      else f"solo se ven {len(src)} de las 4 marcas de las esquinas")
+
+    @staticmethod
+    def dark_map(rect):
+        bg = cv2.GaussianBlur(rect, (0, 0), 25)
+        norm = cv2.divide(rect, bg, scale=255)
+        return (norm < 150).astype(np.uint8)
+
+    @staticmethod
+    def fill(dark, cx, cy, w, h, shrink=0.78):
+        x, y = cx * PPM, cy * PPM
+        a, b = w / 2 * PPM * shrink, h / 2 * PPM * shrink
+        x0, x1, y0, y1 = int(x - a - 2), int(x + a + 3), int(y - b - 2), int(y + b + 3)
+        roi = dark[y0:y1, x0:x1]
+        yy, xx = np.mgrid[y0:y1, x0:x1]
+        mask = ((xx - x) / a) ** 2 + ((yy - y) / b) ** 2 <= 1
+        return float(roi[mask].mean()) if mask.any() and roi.shape == mask.shape else 0.0
+
+    @staticmethod
+    def crossed(dark, cx, cy, w, h):
+        hits = []
+        for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            px, py = (cx + sx * (w / 2 + 0.35)) * PPM, (cy + sy * (h / 2 + 0.35)) * PPM
+            r = int(0.55 * PPM)
+            patch = dark[int(py - r):int(py + r), int(px - r):int(px + r)]
+            hits.append(bool(patch.size) and patch.mean() > CROSS_CORNER)
+        tl, tr, br, bl = hits
+        return (tl and br) or (tr and bl)
+
+    def read_qr(self, rect):
+        x, y, w, h = self.base["qr"]
+        crop = rect[int(y * PPM):int((y + h) * PPM), int(x * PPM):int((x + w) * PPM)]
+        for im in (crop, cv2.threshold(crop, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)[1],
+                   cv2.resize(crop, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)):
+            try:
+                txt = self.qr.detectAndDecode(im)[0]
+            except cv2.error:
+                txt = ""
+            if txt.startswith("OMR"):
+                parts = txt.split("-")
+                try:
+                    nopts = int(parts[1]) if len(parts) == 3 else None
+                    return int(parts[-1]), nopts
+                except ValueError:
+                    pass
+        return None, None
+
+    def choose_layout(self, dark):
+        """Distingue hojas de 4 y 5 opciones por dónde están impresos los óvalos."""
+        if len(self.layouts) == 1:
+            return next(iter(self.layouts))
+        dil = cv2.dilate(dark, np.ones((3, 3), np.uint8))
+        ang = np.linspace(0, 2 * np.pi, 24, endpoint=False)
+        best, best_score = None, -1
+        for n, L in self.layouts.items():
+            bw, bh = L["bubble_size"]
+            a, b = bw / 2 * PPM, bh / 2 * PPM
+            vals = []
+            for q in map(str, range(1, 81, 3)):
+                for cx, cy in L["answers"][q].values():
+                    xs = np.clip((cx * PPM + a * np.cos(ang)).astype(int), 0, self.W - 1)
+                    ys = np.clip((cy * PPM + b * np.sin(ang)).astype(int), 0, self.H - 1)
+                    vals.append(dil[ys, xs].mean())
+            score = float(np.mean(vals))
+            if score > best_score:
+                best, best_score = n, score
+        return best
+
+    def read(self, gray):
+        rect, warn = self.rectify(gray)
+        if rect is None:
+            return {"error": warn}
+        dark = self.dark_map(rect)
+        res = {"error": "", "avisos": [warn] if warn else [], "rect": rect}
+        res["hoja"], qr_n = self.read_qr(rect)
+        nopts = qr_n if qr_n in self.layouts else self.choose_layout(dark)
+        L = self.layouts[nopts]
+        res["opciones"], res["layout"] = nopts, L
+
+        mw, mh = L["model_size"]
+        marked = [m for m, p in L["model"].items() if self.fill(dark, *p, mw, mh) >= FILL_ON]
+        res["modelo"] = marked[0] if len(marked) == 1 else ("" if not marked else "?")
+        if len(marked) > 1:
+            res["avisos"].append("varios modelos marcados")
+
+        for key, fld in L["fields"].items():
+            gw, gh = fld["size"]
+            digits = ""
+            for col in fld["digits"]:
+                on = [i for i, p in enumerate(col) if self.fill(dark, *p, gw, gh) >= FILL_ON]
+                digits += str(on[0]) if len(on) == 1 else ("_" if not on else "?")
+            res[key] = "" if set(digits) == {"_"} else digits
+            if "?" in digits:
+                res["avisos"].append(f"{key.upper()}: columna con varias marcas")
+
+        bw, bh = L["bubble_size"]
+        answers, marks, doubts = {}, {}, {}
+        for q, opts in L["answers"].items():
+            chosen, doubt, crossed = [], [], []
+            for letter, p in opts.items():
+                f = self.fill(dark, *p, bw, bh)
+                if f >= FILL_ON:
+                    (crossed if self.crossed(dark, *p, bw, bh) else chosen).append(letter)
+                elif f >= FILL_DOUBT:
+                    doubt.append(letter)
+            qi = int(q)
+            answers[qi] = "".join(chosen)
+            marks[qi] = (chosen, crossed, doubt)
+            note = ([f"tachada {''.join(crossed)}"] if crossed else []) + \
+                   ([f"marca dudosa {''.join(doubt)}"] if doubt else [])
+            if note:
+                doubts[qi] = ", ".join(note)
+        res.update(respuestas=answers, marcas=marks, dudas=doubts)
+        return res
+
+    def review_image(self, res, key=None):
+        L = res["layout"]
+        img = cv2.cvtColor(res["rect"], cv2.COLOR_GRAY2BGR)
+        x, y, w, h = L["anon_rect"]
+        cv2.rectangle(img, (int(x * PPM), int(y * PPM)), (int((x + w) * PPM), int((y + h) * PPM)), (200, 200, 200), -1)
+        cv2.putText(img, "DATOS PERSONALES OCULTOS", (int((x + 40) * PPM), int((y + h / 2) * PPM)),
+                    cv2.FONT_HERSHEY_SIMPLEX, 2.0, (90, 90, 90), 4)
+        bw, bh = L["bubble_size"]
+        for q, opts in L["answers"].items():
+            chosen, crossed, doubt = res["marcas"][int(q)]
+            k = key.get(int(q), "") if key else ""
+            for letter, (cx, cy) in opts.items():
+                col = None
+                if letter in chosen:
+                    col = (0, 170, 0) if (key and letter in k) else ((0, 0, 220) if key else (220, 120, 0))
+                elif key and letter in k:
+                    col = (0, 200, 255)
+                if letter in crossed:
+                    col = (160, 160, 160)
+                if letter in doubt:
+                    col = (0, 140, 255)
+                if col:
+                    cv2.ellipse(img, (int(cx * PPM), int(cy * PPM)),
+                                (int((bw / 2 + 0.8) * PPM), int((bh / 2 + 0.8) * PPM)), 0, 0, 360, col, 4)
+        return img
+
+
+# =========================================================================== claves y corrección
+def read_key(reader, path):
+    """Lee una hoja clave. Devuelve dict con modelo detectado, respuestas y avisos."""
+    info = {"archivo": Path(path).name, "ruta": str(path), "modelo": "", "clave": {}, "opciones": None, "error": ""}
+    try:
+        pages = load_pages(path)
+    except Exception as e:                                  # noqa: BLE001
+        info["error"] = f"no se puede abrir: {e}"
+        return info
+    if not pages:
+        info["error"] = "formato no admitido"
+        return info
+    res = reader.read(pages[0][1])
+    if res.get("error"):
+        info["error"] = res["error"]
+        return info
+    info["modelo"] = res["modelo"] if res["modelo"] in MODELS else ""
+    info["clave"] = {q: a for q, a in res["respuestas"].items() if a}
+    info["opciones"] = res["opciones"]
+    if not info["clave"]:
+        info["error"] = "no hay ninguna respuesta marcada"
+    return info
+
+
+def build_keys(key_infos):
+    """{modelo: clave}. Con una sola clave se usa para todos ('U')."""
+    good = [k for k in key_infos if not k["error"]]
+    if not good:
+        raise ValueError("No hay ninguna clave válida")
+    if len(good) == 1:
+        return {"U": good[0]["clave"]}
+    keys = {}
+    for k in good:
+        m = k["modelo"]
+        if m not in MODELS:
+            raise ValueError(f"La clave {k['archivo']} no tiene marcado el MODELO (A, B, C o D)")
+        if m in keys:
+            raise ValueError(f"Hay dos claves del modelo {m}")
+        keys[m] = k["clave"]
+    return keys
+
+
+def grade(answers, key, penalty=0.0):
+    ok = bad = blank = 0
+    detail = {}
+    for q, k in key.items():
+        a = answers.get(q, "")
+        if not a:
+            blank += 1
+            detail[q] = "blank"
+        elif set(a) == set(k):
+            ok += 1
+            detail[q] = "ok"
+        else:
+            bad += 1
+            detail[q] = "bad"
+    n = len(key)
+    return ok, bad, blank, round(max(0.0, (ok - penalty * bad) / n * 10), 2) if n else 0.0, detail
+
+
+def correct(reader, keys, student_files, penalty=0.0, rev_dir=None, log=print, progress=None):
+    single = "U" in keys
+    pages = []
+    for f in student_files:
+        try:
+            pages += load_pages(f)
+        except Exception as e:                              # noqa: BLE001
+            pages.append((Path(f).name, None))
+            log(f"  {Path(f).name}: {e}")
+    rows = []
+    for i, (label, img) in enumerate(pages, 1):
+        if progress:
+            progress(i, len(pages))
+        row = {"archivo": label, "hoja": None, "modelo": "", "nia": "", "codigo": "", "aciertos": None,
+               "fallos": None, "blanco": None, "nota": None, "revisar": [], "respuestas": {}, "detalle": {},
+               "dudas": {}}
+        if img is None:
+            row["revisar"].append("archivo ilegible")
+            rows.append(row)
+            continue
+        res = reader.read(img)
+        if res.get("error"):
+            row["revisar"].append(res["error"])
+            rows.append(row)
+            log(f"  {label}: {res['error']}")
+            continue
+        row.update({k: res[k] for k in ("hoja", "modelo", "nia", "codigo")})
+        row["respuestas"], row["dudas"] = res["respuestas"], res["dudas"]
+        row["revisar"] += res["avisos"]
+        key = keys["U"] if single else keys.get(res["modelo"])
+        if key is None:
+            row["revisar"].append("modelo sin marcar" if res["modelo"] in ("", "?")
+                                  else f"no hay clave del modelo {res['modelo']}")
+        else:
+            ok, bad, blank, score, detail = grade(res["respuestas"], key, penalty)
+            row.update(aciertos=ok, fallos=bad, blanco=blank, nota=score, detalle=detail)
+            multi = [q for q in key if len(key[q]) == 1 and len(res["respuestas"].get(q, "")) > 1]
+            if multi:
+                row["revisar"].append("varias marcas en " + ", ".join(map(str, multi)))
+        if res["dudas"]:
+            row["revisar"].append("ver preguntas " + ", ".join(map(str, sorted(res["dudas"]))))
+        if rev_dir:
+            name = f"hoja_{row['hoja']:03d}" if row["hoja"] else f"sin_numero_{i:03d}"
+            cv2.imwrite(str(Path(rev_dir) / f"{name}.jpg"), reader.review_image(res, key), [cv2.IMWRITE_JPEG_QUALITY, 80])
+        rows.append(row)
+        log(f"  {label}: hoja {row['hoja'] or '-'} · modelo {row['modelo'] or '-'} · nota {row['nota']}")
+    return rows
+
+
+# =========================================================================== Excel
+def write_excel(path, rows, keys, penalty):
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+    from openpyxl.utils import get_column_letter
+
+    nq = max((max(k) for k in keys.values() if k), default=80)
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Resultados"
+    head = ["Nº hoja", "Alumno/a", "Modelo", "NIA", "Código examen", "Aciertos", "Fallos", "En blanco",
+            "Nota", "Revisar", "Archivo"] + [f"P{q}" for q in range(1, nq + 1)]
+    ws.append(head)
+    bold, hfill = Font(bold=True, color="FFFFFF"), PatternFill("solid", fgColor="222222")
+    for c in ws[1]:
+        c.font, c.fill = bold, hfill
+        c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+    colors = {"ok": "C6EFCE", "bad": "FFC7CE", "blank": "EDEDED"}
+    thin = Side(style="thin", color="BBBBBB")
+    for r in sorted(rows, key=lambda r: (r["hoja"] is None, r["hoja"] or 0, r["archivo"])):
+        ws.append([r["hoja"], "", r["modelo"], r["nia"], r["codigo"], r["aciertos"], r["fallos"], r["blanco"],
+                   r["nota"], "; ".join(r["revisar"]), r["archivo"]] +
+                  [r["respuestas"].get(q, "") for q in range(1, nq + 1)])
+        rr = ws.max_row
+        for q in range(1, nq + 1):
+            cell = ws.cell(rr, 11 + q)
+            st = r["detalle"].get(q)
+            if st:
+                cell.fill = PatternFill("solid", fgColor=colors[st])
+            if q in r["dudas"]:
+                cell.fill = PatternFill("solid", fgColor="FFEB9C")
+            cell.alignment = Alignment(horizontal="center")
+        if r["revisar"]:
+            ws.cell(rr, 10).fill = PatternFill("solid", fgColor="FFEB9C")
+        ws.cell(rr, 9).number_format = "0.00"
+        ws.cell(rr, 9).font = Font(bold=True)
+        for c in ws[rr]:
+            c.border = Border(bottom=thin)
+    for i, w in enumerate([8, 26, 8, 11, 9, 9, 8, 9, 7, 40, 24], 1):
+        ws.column_dimensions[get_column_letter(i)].width = w
+    for q in range(1, nq + 1):
+        ws.column_dimensions[get_column_letter(11 + q)].width = 4.5
+    ws.freeze_panes = "C2"
+    ws.auto_filter.ref = ws.dimensions
+
+    ks = wb.create_sheet("Claves")
+    ks.append(["Modelo", "Nº preguntas"] + [f"P{q}" for q in range(1, nq + 1)])
+    for c in ks[1]:
+        c.font, c.fill = bold, hfill
+    for m, k in sorted(keys.items()):
+        ks.append(["Único" if m == "U" else m, len(k)] + [k.get(q, "") for q in range(1, nq + 1)])
+
+    info = wb.create_sheet("Leyenda")
+    for line in [
+        ["Nota", f"(aciertos − {penalty} × fallos) / nº de preguntas de la clave × 10 (mínimo 0)"],
+        ["Verde", "respuesta correcta"], ["Rojo", "respuesta incorrecta"], ["Gris", "en blanco"],
+        ["Amarillo", "revisar a mano: marca dudosa, tachadura o aviso"],
+        ["Alumno/a", "rellénala con tu lista de correspondencias Nº de hoja → alumno"],
+        ["Tachadas", "una burbuja rellena con una X grande encima no cuenta"],
+        ["Varias correctas", "si la clave tiene varias, hay que marcar exactamente esas"],
+        ["Versión", f"corrector OMR v{VERSION}"],
+    ]:
+        info.append(line)
+    info.column_dimensions["A"].width = 16
+    info.column_dimensions["B"].width = 90
+    wb.save(path)
+
+
+def run_batch(key_files, student_files, out_xlsx, penalty=0.0, log=print):
+    reader = SheetReader()
+    infos = [read_key(reader, k) for k in key_files]
+    for k in infos:
+        log(f"Clave {k['archivo']}: " + (k["error"] or f"modelo {k['modelo'] or '(sin marcar)'}, "
+                                                  f"{len(k['clave'])} preguntas, {k['opciones']} opciones"))
+    keys = build_keys(infos)
+    out_xlsx = Path(out_xlsx)
+    rev_dir = out_xlsx.with_name(out_xlsx.stem + "_revision")
+    rev_dir.mkdir(parents=True, exist_ok=True)
+    rows = correct(reader, keys, student_files, penalty, rev_dir, log)
+    write_excel(out_xlsx, rows, keys, penalty)
+    log(f"\nExcel guardado en: {out_xlsx}\nImágenes de revisión: {rev_dir}")
+    return rows
+
+
+# =========================================================================== consola interactiva
+def console():
+    print(f"\n=== Corrector OMR v{VERSION} (modo consola) ===")
+    print("Arrastra los archivos a esta ventana y pulsa Enter.\n")
+    keys = []
+    while not keys:
+        keys = expand_inputs(parse_dropped(input("1) Hoja(s) CLAVE con las respuestas correctas: ")))
+        if not keys:
+            print("   No encuentro esos archivos. Prueba otra vez.")
+    students = []
+    while not students:
+        students = expand_inputs(parse_dropped(input("2) Exámenes de los alumnos (archivos o carpeta): ")))
+        if not students:
+            print("   No encuentro esos archivos. Prueba otra vez.")
+    pen = input("3) Puntos que resta cada fallo [0]: ").strip().replace(",", ".") or "0"
+    out = Path(students[0]).parent / "resultados_test.xlsx"
+    o = input(f"4) Guardar el Excel en [{out}]: ").strip()
+    if o:
+        out = Path(parse_dropped(o)[0])
+    print()
+    try:
+        run_batch(keys, students, out, float(pen))
+    except Exception as e:                                   # noqa: BLE001
+        print(f"\nERROR: {e}")
+    input("\nPulsa Enter para salir.")
+
+
+# =========================================================================== interfaz web local
+PAGE = r"""<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Corrector OMR</title>
+<style>
+:root{--ink:#1b1b1b;--mut:#6b6b6b;--line:#d9d9d9;--bg:#f6f6f4;--ok:#1f8a4c;--bad:#c0392b;--warn:#b7791f}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+header{background:#111;color:#fff;padding:14px 24px;display:flex;justify-content:space-between;align-items:center}
+header h1{font-size:17px;margin:0;letter-spacing:.02em}header small{color:#bbb}
+main{max-width:980px;margin:0 auto;padding:20px}
+section{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:16px}
+h2{font-size:15px;margin:0 0 4px}.hint{color:var(--mut);font-size:13px;margin:0 0 10px}
+.drop{border:2px dashed #bbb;border-radius:10px;padding:22px;text-align:center;color:var(--mut);cursor:pointer;transition:.15s}
+.drop.over{border-color:#111;background:#f0f0ee;color:#111}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #eee}th{font-size:12px;color:var(--mut);font-weight:600}
+select,input[type=number]{font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:6px}
+button{font:inherit;border:0;border-radius:8px;padding:9px 16px;cursor:pointer;background:#111;color:#fff}
+button.sec{background:#e9e9e6;color:#111}button:disabled{opacity:.4;cursor:default}
+.x{background:none;color:var(--mut);padding:2px 6px}.err{color:var(--bad)}.okc{color:var(--ok)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.bar{height:8px;background:#eee;border-radius:4px;overflow:hidden;flex:1;min-width:160px}.bar>i{display:block;height:100%;width:0;background:#111;transition:.2s}
+.nota{font-weight:700}.rev{color:var(--warn);font-size:13px}
+</style></head><body>
+<header><h1>Corrector de hojas de respuestas</h1><small>v__V__ · todo se procesa en este ordenador</small></header>
+<main>
+<section><h2>1. Hoja(s) clave</h2>
+<p class="hint">Arrastra la hoja rellenada con las respuestas correctas (la del 10). Si hay varios modelos, arrastra una por modelo con su burbuja de MODELO marcada; puedes cambiar el modelo detectado.</p>
+<div class="drop" id="dk">Arrastra aquí las claves (foto o PDF) o haz clic para elegirlas</div>
+<input type="file" id="fk" multiple accept=".pdf,image/*" hidden>
+<table id="tk" hidden><thead><tr><th>Archivo</th><th>Modelo</th><th>Preguntas</th><th>Opciones</th><th></th></tr></thead><tbody></tbody></table>
+</section>
+<section><h2>2. Exámenes de los alumnos</h2>
+<p class="hint">Fotos o PDF escaneados (un PDF puede tener muchas páginas). Puedes arrastrar varios a la vez.</p>
+<div class="drop" id="ds">Arrastra aquí los exámenes o haz clic para elegirlos</div>
+<input type="file" id="fs" multiple accept=".pdf,image/*" hidden>
+<p id="ls" class="hint" style="margin-top:10px"></p>
+</section>
+<section><h2>3. Corregir</h2>
+<div class="row"><label>Restar por cada fallo <input type="number" id="pen" value="0" step="0.05" min="0" style="width:80px"></label>
+<button id="go" disabled>Corregir</button><button class="sec" id="reset">Empezar de nuevo</button>
+<div class="bar"><i id="pb"></i></div><span id="st" class="hint" style="margin:0"></span></div>
+<div id="res" hidden><div class="row" style="margin-top:14px"><a id="dx"><button>Descargar Excel</button></a>
+<a id="dz"><button class="sec">Imágenes de revisión (.zip)</button></a></div>
+<table id="tr"><thead><tr><th>Nº hoja</th><th>Modelo</th><th>NIA</th><th>Aciertos</th><th>Fallos</th><th>Blanco</th><th>Nota</th><th>Revisar</th></tr></thead><tbody></tbody></table></div>
+</section>
+<p class="hint" style="text-align:center"><a href="#" id="quit">Cerrar el corrector</a></p>
+</main>
+<script>
+const $=s=>document.querySelector(s);let keys=[],nstud=0;
+function zone(dz,inp,role){dz.onclick=()=>inp.click();inp.onchange=()=>up([...inp.files],role);
+ dz.ondragover=e=>{e.preventDefault();dz.classList.add('over')};dz.ondragleave=()=>dz.classList.remove('over');
+ dz.ondrop=e=>{e.preventDefault();dz.classList.remove('over');up([...e.dataTransfer.files],role)}}
+async function up(files,role){for(const f of files){
+ $('#st').textContent='Subiendo '+f.name+'…';
+ const r=await fetch('/api/subir?rol='+role+'&nombre='+encodeURIComponent(f.name),{method:'POST',body:f});
+ const j=await r.json();if(role=='clave')keys.push(j);else nstud=j.total;}
+ $('#st').textContent='';draw()}
+function draw(){const tb=$('#tk tbody');tb.innerHTML='';$('#tk').hidden=!keys.length;
+ keys.forEach((k,i)=>{const tr=document.createElement('tr');
+  const sel=`<select data-i="${i}">`+['','A','B','C','D'].map(m=>`<option value="${m}" ${k.modelo==m?'selected':''}>${m||'Único / sin modelo'}</option>`).join('')+'</select>';
+  tr.innerHTML=`<td>${k.archivo}</td><td>${k.error?'':sel}</td><td>${k.error?'<span class=err>'+k.error+'</span>':k.preguntas}</td><td>${k.opciones||''}</td><td><button class="x" data-d="${i}">✕</button></td>`;tb.appendChild(tr)});
+ tb.querySelectorAll('select').forEach(s=>s.onchange=()=>keys[s.dataset.i].modelo=s.value);
+ tb.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{const k=keys.splice(b.dataset.d,1)[0];await fetch('/api/borrar?id='+k.id,{method:'POST'});draw()});
+ $('#ls').textContent=nstud?nstud+' archivo(s) de alumnos cargados':'';
+ $('#go').disabled=!(keys.some(k=>!k.error)&&nstud)}
+$('#go').onclick=async()=>{$('#go').disabled=true;$('#res').hidden=true;
+ const body={claves:keys.filter(k=>!k.error).map(k=>({id:k.id,modelo:k.modelo})),penalizacion:parseFloat($('#pen').value||0)};
+ const r=await fetch('/api/corregir',{method:'POST',body:JSON.stringify(body)});const j=await r.json();
+ if(j.error){$('#st').innerHTML='<span class=err>'+j.error+'</span>';$('#go').disabled=false;return}
+ const t=setInterval(async()=>{const e=await (await fetch('/api/estado')).json();
+  $('#pb').style.width=(e.total?100*e.hecho/e.total:0)+'%';$('#st').textContent=e.total?e.hecho+' / '+e.total:'';
+  if(e.error){clearInterval(t);$('#st').innerHTML='<span class=err>'+e.error+'</span>';$('#go').disabled=false}
+  if(e.fin){clearInterval(t);show(e.filas);$('#go').disabled=false}},400)}
+function show(rows){const tb=$('#tr tbody');tb.innerHTML='';rows.forEach(r=>{const tr=document.createElement('tr');
+ tr.innerHTML=`<td>${r.hoja??'—'}</td><td>${r.modelo||'—'}</td><td>${r.nia||''}</td><td>${r.aciertos??''}</td><td>${r.fallos??''}</td><td>${r.blanco??''}</td><td class=nota>${r.nota??'—'}</td><td class=rev>${r.revisar}</td>`;tb.appendChild(tr)});
+ $('#dx').href='/descargar/resultados_test.xlsx';$('#dz').href='/descargar/revision.zip';$('#res').hidden=false;$('#st').textContent='Terminado'}
+$('#reset').onclick=async()=>{await fetch('/api/reiniciar',{method:'POST'});keys=[];nstud=0;$('#res').hidden=true;$('#pb').style.width=0;draw()}
+$('#quit').onclick=async e=>{e.preventDefault();await fetch('/api/salir',{method:'POST'});document.body.innerHTML='<main><section><h2>Corrector cerrado</h2><p class=hint>Ya puedes cerrar esta pestaña.</p></section></main>'}
+zone($('#dk'),$('#fk'),'clave');zone($('#ds'),$('#fs'),'alumno');
+</script></body></html>"""
+
+
+class Session:
+    def __init__(self):
+        self.dir = Path(tempfile.mkdtemp(prefix="corrector_omr_"))
+        self.reader = SheetReader()
+        self.reset()
+
+    def reset(self):
+        for sub in ("claves", "alumnos", "salida"):
+            shutil.rmtree(self.dir / sub, ignore_errors=True)
+            (self.dir / sub).mkdir(parents=True)
+        self.keys, self.students, self.n = {}, [], 0
+        self.state = {"hecho": 0, "total": 0, "fin": False, "error": "", "filas": []}
+
+    def save(self, role, name, data):
+        self.n += 1
+        safe = re.sub(r"[^\w.\- ]", "_", Path(name).name)
+        p = self.dir / ("claves" if role == "clave" else "alumnos") / f"{self.n:04d}_{safe}"
+        p.write_bytes(data)
+        if role == "clave":
+            info = read_key(self.reader, p)
+            info["archivo"] = name
+            self.keys[str(self.n)] = info
+            return {"id": str(self.n), "archivo": name, "modelo": info["modelo"], "preguntas": len(info["clave"]),
+                    "opciones": info["opciones"], "error": info["error"]}
+        self.students.append(p)
+        return {"id": str(self.n), "total": len(self.students)}
+
+    def start(self, chosen, penalty):
+        infos = []
+        for c in chosen:
+            k = self.keys.get(str(c["id"]))
+            if k:
+                k = dict(k, modelo=c.get("modelo", ""))
+                infos.append(k)
+        keys = build_keys(infos)                          # lanza ValueError con mensaje claro
+        self.state = {"hecho": 0, "total": 0, "fin": False, "error": "", "filas": []}
+
+        def prog(i, n):
+            self.state.update(hecho=i, total=n)
+
+        def work():
+            try:
+                out = self.dir / "salida"
+                shutil.rmtree(out, ignore_errors=True)
+                (out / "revision").mkdir(parents=True)
+                rows = correct(self.reader, keys, self.students, penalty, out / "revision", log=lambda *_: None,
+                               progress=prog)
+                write_excel(out / "resultados_test.xlsx", rows, keys, penalty)
+                with zipfile.ZipFile(out / "revision.zip", "w", zipfile.ZIP_DEFLATED) as z:
+                    for f in sorted((out / "revision").glob("*.jpg")):
+                        z.write(f, f.name)
+                rows.sort(key=lambda r: (r["hoja"] is None, r["hoja"] or 0, r["archivo"]))
+                self.state["filas"] = [{k: r[k] for k in ("hoja", "modelo", "nia", "aciertos", "fallos", "blanco",
+                                                          "nota")} | {"revisar": "; ".join(r["revisar"])}
+                                       for r in rows]
+                self.state["fin"] = True
+            except Exception as e:                       # noqa: BLE001
+                self.state["error"] = str(e)
+        threading.Thread(target=work, daemon=True).start()
+
+
+def web(open_browser=True):
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    import webbrowser
+
+    S = Session()
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def send(self, code, body, ctype="application/json; charset=utf-8", extra=None):
+            if isinstance(body, (dict, list)):
+                body = json.dumps(body).encode()
+            elif isinstance(body, str):
+                body = body.encode()
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            for k, v in (extra or {}).items():
+                self.send_header(k, v)
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            u = urlparse(self.path)
+            if u.path == "/":
+                return self.send(200, PAGE.replace("__V__", VERSION), "text/html; charset=utf-8")
+            if u.path == "/api/estado":
+                return self.send(200, S.state)
+            if u.path.startswith("/descargar/"):
+                f = S.dir / "salida" / Path(u.path).name
+                if f.exists():
+                    ctype = ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                             if f.suffix == ".xlsx" else "application/zip")
+                    return self.send(200, f.read_bytes(), ctype,
+                                     {"Content-Disposition": f'attachment; filename="{f.name}"'})
+            self.send(404, {"error": "no encontrado"})
+
+        def do_POST(self):
+            u = urlparse(self.path)
+            q = {k: v[0] for k, v in parse_qs(u.query).items()}
+            data = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            try:
+                if u.path == "/api/subir":
+                    return self.send(200, S.save(q.get("rol", "alumno"), q.get("nombre", "archivo"), data))
+                if u.path == "/api/borrar":
+                    S.keys.pop(q.get("id", ""), None)
+                    return self.send(200, {"ok": True})
+                if u.path == "/api/corregir":
+                    b = json.loads(data or b"{}")
+                    S.start(b.get("claves", []), float(b.get("penalizacion", 0) or 0))
+                    return self.send(200, {"ok": True})
+                if u.path == "/api/reiniciar":
+                    S.reset()
+                    return self.send(200, {"ok": True})
+                if u.path == "/api/salir":
+                    self.send(200, {"ok": True})
+                    threading.Thread(target=srv.shutdown, daemon=True).start()
+                    return
+            except Exception as e:                         # noqa: BLE001
+                return self.send(200, {"error": str(e)})
+            self.send(404, {"error": "no encontrado"})
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    url = f"http://127.0.0.1:{srv.server_address[1]}/"
+    print(f"Corrector OMR v{VERSION} en marcha: {url}")
+    print("Si no se abre solo, copia esa dirección en el navegador. Para terminar, cierra desde la página o pulsa Ctrl+C.")
+    if open_browser:
+        threading.Timer(0.6, lambda: webbrowser.open(url)).start()
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        shutil.rmtree(S.dir, ignore_errors=True)
+        print("Corrector cerrado.")
+
+
+# =========================================================================== main
+def main():
+    ap = argparse.ArgumentParser(description=f"Corrector de hojas de respuestas OMR v{VERSION}")
+    ap.add_argument("--claves", nargs="+", help="hoja(s) clave (foto o PDF); con varios modelos, una por modelo")
+    ap.add_argument("--alumnos", nargs="+", help="exámenes de los alumnos: archivos o carpetas")
+    ap.add_argument("-o", "--salida", default="resultados_test.xlsx", help="Excel de resultados")
+    ap.add_argument("--penalizacion", type=float, default=0.0, help="puntos que resta cada fallo")
+    ap.add_argument("--consola", action="store_true", help="modo consola: arrastrar archivos al terminal")
+    ap.add_argument("--sin-navegador", action="store_true", help="no abrir el navegador automáticamente")
+    a = ap.parse_args()
+    if a.consola:
+        return console()
+    if a.claves or a.alumnos:
+        if not (a.claves and a.alumnos):
+            ap.error("indica --claves y --alumnos")
+        return run_batch(expand_inputs(a.claves), expand_inputs(a.alumnos), a.salida, a.penalizacion)
+    web(open_browser=not a.sin_navegador)
+
+
+if __name__ == "__main__":
+    main()
