@@ -1,5 +1,5 @@
-opencv-python
-numpy
-pymupdf
-openpyxl
-reportlab
+opencv-python-headless>=4.8
+numpy>=1.24
+pymupdf>=1.24
+openpyxl>=3.1
+reportlab>=4.0

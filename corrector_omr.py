@@ -38,7 +38,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 import cv2
 import numpy as np
 
-VERSION = "1.1"
+VERSION = "1.2"                             # versión del programa (las hojas siguen siendo la plantilla v1.1)
 HERE = Path(__file__).resolve().parent
 PPM = 10                                    # píxeles por mm de la hoja enderezada
 IMG_EXT = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".bmp", ".webp"}
@@ -56,7 +56,10 @@ def load_pages(path):
     path = Path(path)
     ext = path.suffix.lower()
     if ext == ".pdf":
-        import pymupdf
+        try:
+            import pymupdf
+        except ImportError:                                 # PyMuPDF antiguo
+            import fitz as pymupdf
         pages = []
         with pymupdf.open(path) as doc:
             for i, page in enumerate(doc):
@@ -717,6 +720,8 @@ function show(e){const tb=$('#tr tbody');tb.innerHTML='';e.filas.forEach(r=>{con
 $('#reset').onclick=async()=>{await fetch('/api/reiniciar',{method:'POST'});keys=[];nstud=0;$('#res').hidden=true;$('#pb').style.width=0;$('#st').textContent='';draw()}
 $('#quit').onclick=async e=>{e.preventDefault();await fetch('/api/salir',{method:'POST'});document.body.innerHTML='<main><section><h2>Corrector cerrado</h2><p class=hint>Ya puedes cerrar esta pestaña.</p></section></main>'}
 zone($('#dk'),$('#fk'),'clave');zone($('#ds'),$('#fs'),'alumno');
+const beat=()=>fetch('/api/latido',{method:'POST'}).catch(()=>{});beat();setInterval(beat,20000);
+addEventListener('pagehide',()=>navigator.sendBeacon('/api/adios'));
 </script></body></html>"""
 
 
@@ -789,14 +794,24 @@ class Session:
                 self.state["fin"] = True
             except Exception as e:                       # noqa: BLE001
                 self.state["error"] = str(e)
-        threading.Thread(target=work, daemon=True).start()
+        self.worker = threading.Thread(target=work, daemon=True)
+        self.worker.start()
+
+    @property
+    def busy(self):
+        w = getattr(self, "worker", None)
+        return bool(w and w.is_alive())
 
 
-def web(open_browser=True):
-    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+def web(open_browser=True, auto_close=False):
+    """auto_close: se cierra solo cuando se cierra la pestaña (para el acceso directo sin consola)."""
+    import time
     import webbrowser
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
     S = Session()
+    beat = {"last": time.time(), "seen": False}
+    GRACE_START, GRACE_GONE = 180, 150   # s sin noticias de la página (las pestañas en segundo plano laten poco)
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *a):
@@ -849,6 +864,12 @@ def web(open_browser=True):
                 if u.path == "/api/reiniciar":
                     S.reset()
                     return self.send(200, {"ok": True})
+                if u.path == "/api/latido":
+                    beat.update(last=time.time(), seen=True)
+                    return self.send(200, {"ok": True})
+                if u.path == "/api/adios":                      # pestaña cerrada o recargada
+                    beat["last"] = time.time() - GRACE_GONE + 8
+                    return self.send(200, {"ok": True})
                 if u.path == "/api/salir":
                     self.send(200, {"ok": True})
                     threading.Thread(target=srv.shutdown, daemon=True).start()
@@ -863,6 +884,18 @@ def web(open_browser=True):
     print("Si no se abre solo, copia esa dirección en el navegador. Para terminar, cierra desde la página o pulsa Ctrl+C.")
     if open_browser:
         threading.Timer(0.6, lambda: webbrowser.open(url)).start()
+
+    def watchdog():
+        while True:
+            time.sleep(5)
+            idle = time.time() - beat["last"]
+            if S.busy:
+                continue
+            if (beat["seen"] and idle > GRACE_GONE) or (not beat["seen"] and idle > GRACE_START):
+                srv.shutdown()
+                return
+    if auto_close:
+        threading.Thread(target=watchdog, daemon=True).start()
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
@@ -874,6 +907,13 @@ def web(open_browser=True):
 
 # =========================================================================== main
 def main():
+    if sys.stdout is None or sys.stderr is None:            # lanzado con pythonw (sin ventana)
+        try:
+            logf = open(HERE / "corrector.log", "a", encoding="utf-8", buffering=1)
+            sys.stdout = sys.stdout or logf
+            sys.stderr = sys.stderr or logf
+        except OSError:
+            sys.stdout = sys.stderr = open(os.devnull, "w")
     ap = argparse.ArgumentParser(description=f"Corrector de hojas de respuestas OMR v{VERSION}")
     ap.add_argument("--claves", nargs="+", help="hoja(s) clave (foto o PDF); con varios modelos, una por modelo")
     ap.add_argument("--todo", nargs="+", help="clave(s) y exámenes juntos: las hojas sin número se usan como clave")
@@ -882,6 +922,7 @@ def main():
     ap.add_argument("--penalizacion", default="0", help="lo que resta cada fallo: 0, 1, 1/2, 1/3, 1/4 o un número")
     ap.add_argument("--consola", action="store_true", help="modo consola: arrastrar archivos al terminal")
     ap.add_argument("--sin-navegador", action="store_true", help="no abrir el navegador automáticamente")
+    ap.add_argument("--auto-cerrar", action="store_true", help="terminar solo al cerrar la pestaña del navegador")
     a = ap.parse_args()
     if a.consola:
         return console()
@@ -892,7 +933,7 @@ def main():
         if not (a.claves and a.alumnos):
             ap.error("indica --claves y --alumnos (o --todo si van juntos)")
         return run_batch(expand_inputs(a.claves), expand_inputs(a.alumnos), a.salida, pen)
-    web(open_browser=not a.sin_navegador)
+    web(open_browser=not a.sin_navegador, auto_close=a.auto_cerrar)
 
 
 if __name__ == "__main__":

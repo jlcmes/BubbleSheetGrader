@@ -4,13 +4,37 @@ Guía paso a paso para el profesorado. En unos 10 minutos tendrás el Excel con 
 
 **Qué necesitas**
 
+- Un ordenador con **Windows** (para LliureX, Linux o Mac, ver el final).
 - Las hojas del repositorio: una **sin numerar** para la clave y un **pack numerado** para el alumnado.
 - Un escáner o el móvil (una app de escaneo a PDF va muy bien).
-- Python instalado y el corrector descargado (ver [Instalación](#instalación-una-sola-vez), al final).
+
+---
+
+## Paso 0 · Instala el corrector (solo la primera vez)
+
+No hace falta saber nada de informática ni ser administrador del equipo.
+
+1. Descarga **`CorrectorHojaBurbujas_v1.2_Windows.zip`** desde la página de [Releases del repositorio](https://github.com/jlcmes/HojasTestBurbujas/releases).
+2. Haz clic derecho sobre el ZIP → **Extraer todo…** → **Extraer**. Es importante descomprimirlo: si lo abres sin extraer, no funciona.
+3. En la carpeta extraída, haz doble clic en **`Instalar_Windows.bat`**.
+   - Si aparece un aviso azul *«Windows protegió su PC»*, pulsa **Más información** y luego **Ejecutar de todas formas**.
+4. Se abre una ventana que lo hace todo sola: instala Python si no lo tienes, descarga los componentes y crea el acceso directo. Tarda unos minutos la primera vez. **No la cierres** hasta que ponga *Instalación terminada*.
+
+![Instalador](tutorial/00_instalador.png)
+
+Al terminar tendrás en el Escritorio (y en el menú Inicio) el acceso directo **Corrector Hoja de Burbujas**:
+
+![Acceso directo en el Escritorio](tutorial/04_acceso_directo.png)
+
+> - Necesita internet solo durante la instalación. Después funciona sin conexión.
+> - **Actualizar:** ejecuta el `Instalar_Windows.bat` de la versión nueva; reemplaza el programa y conserva lo demás.
+> - **Quitarlo:** menú Inicio → **Desinstalar Corrector Hoja de Burbujas**.
 
 ---
 
 ## Paso 1 · Imprime las hojas
+
+Las hojas están en la carpeta **Hojas para imprimir** del ZIP del corrector (y en el repositorio).
 
 | Para quién | Qué hoja | Cuántas |
 |---|---|---|
@@ -59,11 +83,7 @@ Consejos: hoja plana, buena luz y que se vean **las cuatro esquinas** con sus ma
 
 ## Paso 5 · Abre el corrector
 
-Haz **doble clic** en `Corregir.bat` (Windows) o `corregir.sh` (LliureX, Linux o Mac). Aparece una ventana negra; déjala abierta mientras corriges:
-
-![Ventana del corrector](tutorial/04_consola.png)
-
-Se abre solo el navegador con el corrector. Funciona sin internet: la página la sirve tu propio ordenador. Arriba eliges cómo has escaneado: **por separado** (pasos 6 y 7) o **todo junto** (ver [Opción rápida](#opción-rápida-todo-junto-en-un-escaneo)).
+Haz **doble clic** en **Corrector Hoja de Burbujas** en el Escritorio. Se abre solo el navegador con el corrector. Funciona sin internet: la página la sirve tu propio ordenador y no se envía nada fuera. Arriba eliges cómo has escaneado: **por separado** (pasos 6 y 7) o **todo junto** (ver [Opción rápida](#opción-rápida-todo-junto-en-un-escaneo)).
 
 ![Pantalla inicial del corrector](tutorial/05_inicio.png)
 
@@ -123,7 +143,7 @@ Antes de dar las notas por buenas, mira las filas con avisos. En el .zip de revi
 
 ![Imagen de revisión de la hoja 5](tutorial/11_revision.png)
 
-Cuando termines, pulsa **Cerrar el corrector** al final de la página (o cierra la ventana negra).
+Cuando termines, cierra la pestaña del navegador: el corrector se cierra solo al cabo de un par de minutos. También puedes pulsar **Cerrar el corrector** al final de la página.
 
 ---
 
@@ -157,11 +177,20 @@ El corrector separa solo las claves (las hojas sin número), lee su modelo y te 
 | *ver preguntas …* | Tachaduras o marcas flojas: compruébalas en la imagen de revisión. |
 | Nº de hoja vacío | El QR no se ha leído (o es una hoja sin numerar); la nota sí se calcula. |
 
-## Instalación (una sola vez)
+## Problemas con la instalación
 
-1. Instala **Python 3** desde python.org. En Windows, marca **«Add Python to PATH»** durante la instalación.
-2. Descarga el repositorio (botón **Code → Download ZIP**) y descomprímelo.
-3. Abre una terminal en esa carpeta y ejecuta:
+| Qué pasa | Qué hacer |
+|---|---|
+| *Windows protegió su PC* | **Más información → Ejecutar de todas formas**. |
+| *Falta el archivo…* | No has descomprimido el ZIP: clic derecho → **Extraer todo** y ejecuta el instalador desde la carpeta extraída. |
+| *No se han podido descargar los componentes* | La red del centro puede bloquear las descargas. Prueba en otra red (casa, datos del móvil) o pide ayuda al coordinador TIC. |
+| No se abre el navegador al usar el acceso directo | Espera unos segundos y vuelve a hacer doble clic. Si sigue sin abrirse, ejecuta otra vez `Instalar_Windows.bat`. |
+
+El instalador guarda un registro en `%TEMP%\CorrectorHojaBurbujas_instalacion.log`, útil si necesitas ayuda.
+
+## LliureX, Linux y Mac
+
+1. Instala Python 3 (en LliureX ya viene) y los componentes, desde una terminal en la carpeta del repositorio:
 
 ```bash
 pip install -r requirements.txt
@@ -169,6 +198,6 @@ pip install -r requirements.txt
 
 En LliureX puede que tengas que usar `pip3` en lugar de `pip`.
 
-### Alternativa sin navegador
+2. Abre el corrector con doble clic en `corregir.sh` (o `python3 corrector_omr.py`). A partir de ahí, todo es igual que en Windows.
 
-Si prefieres la terminal, ejecuta `python3 corrector_omr.py --consola` y arrastra los archivos a la ventana cuando te los pida.
+Si prefieres la terminal, `python3 corrector_omr.py --consola` te pide que arrastres los archivos a la ventana.
