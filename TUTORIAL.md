@@ -50,8 +50,10 @@ Reparte las hojas numeradas. Cada alumno/a:
 
 ## Paso 4 · Escanea
 
-- **La clave** (o una por modelo): un archivo cada una, foto o PDF.
-- **Los exámenes:** un PDF con todas las hojas, varios PDF o fotos sueltas; todo vale.
+Tienes dos formas, elige la que te resulte más cómoda:
+
+- **Por separado:** la clave (o una por modelo) en un archivo y los exámenes en otro. Foto o PDF, varios PDF o fotos sueltas; todo vale.
+- **Todo de golpe:** mete la clave entre los exámenes y escanéalo todo en un único PDF. El corrector reconoce la clave porque es la única hoja **sin número**. Puede ir en cualquier página.
 
 Consejos: hoja plana, buena luz y que se vean **las cuatro esquinas** con sus marcas negras.
 
@@ -61,7 +63,7 @@ Haz **doble clic** en `Corregir.bat` (Windows) o `corregir.sh` (LliureX, Linux o
 
 ![Ventana del corrector](tutorial/04_consola.png)
 
-Se abre solo el navegador con el corrector. Funciona sin internet: la página la sirve tu propio ordenador.
+Se abre solo el navegador con el corrector. Funciona sin internet: la página la sirve tu propio ordenador. Arriba eliges cómo has escaneado: **por separado** (pasos 6 y 7) o **todo junto** (ver [Opción rápida](#opción-rápida-todo-junto-en-un-escaneo)).
 
 ![Pantalla inicial del corrector](tutorial/05_inicio.png)
 
@@ -83,7 +85,18 @@ Arrastra al recuadro **2. Exámenes de los alumnos** todos los archivos escanead
 
 ## Paso 8 · Corrige
 
-Si quieres que los fallos resten, escribe cuánto en **Restar por cada fallo** (por ejemplo `0,25` o `0,33`). Pulsa **Corregir**. En unos segundos aparece la tabla con la nota de cada hoja:
+Elige cuánto resta cada fallo:
+
+| Opción | Qué significa |
+|---|---|
+| **No resta** | los fallos no restan |
+| **1 fallo = −1 acierto** | cada fallo anula un acierto |
+| **Medio** | cada fallo resta medio acierto |
+| **Un tercio** | lo habitual con 4 opciones (A–D) |
+| **Un cuarto** | lo habitual con 5 opciones (A–E) |
+| **Otro…** | escribe tú el valor, por ejemplo `0,2` o `1/5` |
+
+Pulsa **Corregir**. En unos segundos aparece la tabla con la nota de cada hoja y, encima, la penalización aplicada:
 
 ![Resultados de la corrección](tutorial/09_resultados.png)
 
@@ -114,6 +127,24 @@ Cuando termines, pulsa **Cerrar el corrector** al final de la página (o cierra 
 
 ---
 
+## Opción rápida: todo junto en un escaneo
+
+Si has escaneado la clave mezclada con los exámenes:
+
+1. En **¿Cómo has escaneado?**, pulsa **Todo junto en el mismo escaneo**.
+2. Arrastra el PDF (o los PDF y fotos) al recuadro.
+3. Elige la penalización y pulsa **Corregir**.
+
+![Modo todo junto](tutorial/12_todo_junto.png)
+
+El corrector separa solo las claves (las hojas sin número), lee su modelo y te muestra en qué página las ha encontrado:
+
+![Claves encontradas dentro del escaneo](tutorial/13_todo_junto_resultados.png)
+
+> Para que funcione, la clave tiene que ir en una hoja **sin número** y los exámenes en hojas **numeradas**. Si una hoja numerada tiene el QR manchado, no se confunde con una clave: se corrige igual y aparece con el aviso *QR no leído*.
+
+---
+
 ## Problemas frecuentes
 
 | Aviso | Qué hacer |
@@ -121,6 +152,8 @@ Cuando termines, pulsa **Cerrar el corrector** al final de la página (o cierra 
 | *no se encuentran las marcas de las esquinas* | Repite la foto o el escaneo con las cuatro esquinas visibles. |
 | *modelo sin marcar* | El alumno no marcó el modelo: márcalo tú en la hoja y vuelve a escanearla, o corrígela a mano. |
 | *no hay clave del modelo X* | Falta arrastrar la clave de ese modelo. |
+| *No encuentro ninguna hoja sin número* | En el modo «todo junto», la clave debe ir en una hoja sin numerar. |
+| *Hay dos claves del modelo X* | Dos claves tienen el mismo MODELO marcado: revisa las burbujas de MODELO. |
 | *ver preguntas …* | Tachaduras o marcas flojas: compruébalas en la imagen de revisión. |
 | Nº de hoja vacío | El QR no se ha leído (o es una hoja sin numerar); la nota sí se calcula. |
 

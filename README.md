@@ -80,10 +80,11 @@ python3 corrector_omr.py
 
 Se abre una página en el navegador (funciona sin internet, solo en tu ordenador):
 
-1. **Arrastra la clave o las claves.** El corrector detecta el modelo marcado en cada una; puedes cambiarlo en el desplegable.
-2. **Arrastra los exámenes** de los alumnos: fotos o PDF (un PDF puede tener muchas páginas).
-3. Indica si **restas por fallo** y pulsa **Corregir**.
-4. **Descarga el Excel** y, si quieres, las imágenes de revisión.
+1. Elige cómo has escaneado:
+   - **Por separado:** arrastra la clave o las claves (el corrector detecta el modelo marcado; puedes cambiarlo) y, aparte, los exámenes.
+   - **Todo junto:** arrastra un único escaneo con la clave mezclada entre los exámenes. Las hojas **sin número** se toman como clave.
+2. Elige la **penalización por fallo**: no resta, 1, medio, un tercio, un cuarto u otro valor.
+3. Pulsa **Corregir**, **descarga el Excel** y, si quieres, las imágenes de revisión.
 
 ### 3. Corregir desde la consola
 
@@ -97,7 +98,8 @@ O con parámetros, para automatizar:
 
 ```bash
 python3 corrector_omr.py --claves clave.jpg --alumnos escaneos/ -o notas.xlsx
-python3 corrector_omr.py --claves claveA.jpg claveB.pdf --alumnos lote.pdf -o notas.xlsx --penalizacion 0.33
+python3 corrector_omr.py --claves claveA.jpg claveB.pdf --alumnos lote.pdf -o notas.xlsx --penalizacion 1/3
+python3 corrector_omr.py --todo escaneo_completo.pdf -o notas.xlsx --penalizacion 1/4   # clave mezclada
 ```
 
 ### Qué devuelve

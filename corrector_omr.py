@@ -220,6 +220,13 @@ class SheetReader:
         dark = self.dark_map(rect)
         res = {"error": "", "avisos": [warn] if warn else [], "rect": rect}
         res["hoja"], qr_n = self.read_qr(rect)
+        # ¿hay un QR impreso (aunque no se pueda leer)? Las hojas sin numerar tienen esa zona en blanco
+        qx, qy = 105 * PPM, 282 * PPM
+        zone = rect[int(qy - 6 * PPM):int(qy + 6 * PPM), int(qx - 6 * PPM):int(qx + 6 * PPM)]
+        paper = float(np.median(rect))
+        res["tiene_qr"] = bool(zone.size) and float((zone < 0.6 * paper).mean()) > 0.15
+        if res["tiene_qr"] and res["hoja"] is None:
+            res["avisos"].append("QR no leído")
         nopts = qr_n if qr_n in self.layouts else self.choose_layout(dark)
         L = self.layouts[nopts]
         res["opciones"], res["layout"] = nopts, L
@@ -329,6 +336,31 @@ def build_keys(key_infos):
     return keys
 
 
+PENALTIES = [("nada", 0.0, "No resta"), ("1", 1.0, "1 fallo resta 1 acierto"),
+             ("1/2", 1 / 2, "1 fallo resta medio acierto"), ("1/3", 1 / 3, "1 fallo resta un tercio"),
+             ("1/4", 1 / 4, "1 fallo resta un cuarto")]
+
+
+def parse_penalty(text):
+    """Admite 0, 0,25, 1/3, 'nada', 'un tercio'..."""
+    t = str(text).strip().lower().replace(",", ".")
+    words = {"": 0.0, "nada": 0.0, "no": 0.0, "0": 0.0, "una": 1.0, "uno": 1.0, "media": 0.5, "medio": 0.5,
+             "un tercio": 1 / 3, "tercio": 1 / 3, "un cuarto": 0.25, "cuarto": 0.25}
+    if t in words:
+        return words[t]
+    if "/" in t:
+        a, b = t.split("/", 1)
+        return float(a) / float(b)
+    return float(t)
+
+
+def penalty_label(p):
+    for code, v, label in PENALTIES:
+        if abs(p - v) < 1e-9:
+            return f"{label} ({code})"
+    return f"cada fallo resta {round(p, 4)}"
+
+
 def grade(answers, key, penalty=0.0):
     ok = bad = blank = 0
     detail = {}
@@ -347,27 +379,51 @@ def grade(answers, key, penalty=0.0):
     return ok, bad, blank, round(max(0.0, (ok - penalty * bad) / n * 10), 2) if n else 0.0, detail
 
 
-def correct(reader, keys, student_files, penalty=0.0, rev_dir=None, log=print, progress=None):
-    single = "U" in keys
+def read_all(reader, files, log=print, progress=None):
+    """Lee todas las páginas de todos los archivos. Devuelve [{'etiqueta', 'res'}]."""
     pages = []
-    for f in student_files:
+    for f in files:
         try:
             pages += load_pages(f)
         except Exception as e:                              # noqa: BLE001
             pages.append((Path(f).name, None))
             log(f"  {Path(f).name}: {e}")
-    rows = []
+    items = []
     for i, (label, img) in enumerate(pages, 1):
         if progress:
             progress(i, len(pages))
+        res = {"error": "archivo ilegible"} if img is None else reader.read(img)
+        items.append({"etiqueta": label, "res": res})
+    return items
+
+
+def split_keys(items):
+    """Modo 'todo junto': las hojas SIN número (sin QR impreso) son claves; el resto, exámenes."""
+    keys, students = [], []
+    for it in items:
+        r = it["res"]
+        if not r.get("error") and not r.get("tiene_qr"):
+            keys.append(it)
+        else:
+            students.append(it)
+    infos = []
+    for it in keys:
+        r = it["res"]
+        clave = {q: a for q, a in r["respuestas"].items() if a}
+        infos.append({"archivo": it["etiqueta"], "modelo": r["modelo"] if r["modelo"] in MODELS else "",
+                      "clave": clave, "opciones": r["opciones"],
+                      "error": "" if clave else "hoja sin número y sin respuestas"})
+    return infos, students
+
+
+def grade_items(reader, items, keys, penalty=0.0, rev_dir=None, log=print):
+    single = "U" in keys
+    rows = []
+    for i, it in enumerate(items, 1):
+        label, res = it["etiqueta"], it["res"]
         row = {"archivo": label, "hoja": None, "modelo": "", "nia": "", "codigo": "", "aciertos": None,
                "fallos": None, "blanco": None, "nota": None, "revisar": [], "respuestas": {}, "detalle": {},
                "dudas": {}}
-        if img is None:
-            row["revisar"].append("archivo ilegible")
-            rows.append(row)
-            continue
-        res = reader.read(img)
         if res.get("error"):
             row["revisar"].append(res["error"])
             rows.append(row)
@@ -394,6 +450,16 @@ def correct(reader, keys, student_files, penalty=0.0, rev_dir=None, log=print, p
         rows.append(row)
         log(f"  {label}: hoja {row['hoja'] or '-'} · modelo {row['modelo'] or '-'} · nota {row['nota']}")
     return rows
+
+
+def correct(reader, keys, student_files, penalty=0.0, rev_dir=None, log=print, progress=None):
+    return grade_items(reader, read_all(reader, student_files, log, progress), keys, penalty, rev_dir, log)
+
+
+def describe_keys(infos):
+    return [f"{k['archivo']}: " + (k["error"] or f"modelo {k['modelo'] or '(sin marcar)'}, "
+                                                f"{len(k['clave'])} preguntas, {k['opciones']} opciones")
+            for k in infos]
 
 
 # =========================================================================== Excel
@@ -450,7 +516,8 @@ def write_excel(path, rows, keys, penalty):
 
     info = wb.create_sheet("Leyenda")
     for line in [
-        ["Nota", f"(aciertos − {penalty} × fallos) / nº de preguntas de la clave × 10 (mínimo 0)"],
+        ["Nota", f"(aciertos − penalización × fallos) / nº de preguntas de la clave × 10 (mínimo 0)"],
+        ["Penalización", penalty_label(penalty)],
         ["Verde", "respuesta correcta"], ["Rojo", "respuesta incorrecta"], ["Gris", "en blanco"],
         ["Amarillo", "revisar a mano: marca dudosa, tachadura o aviso"],
         ["Alumno/a", "rellénala con tu lista de correspondencias Nº de hoja → alumno"],
@@ -464,44 +531,78 @@ def write_excel(path, rows, keys, penalty):
     wb.save(path)
 
 
-def run_batch(key_files, student_files, out_xlsx, penalty=0.0, log=print):
+def run_batch(key_files, student_files, out_xlsx, penalty=0.0, log=print, mixed=False):
+    """key_files vacío y mixed=True: las claves van mezcladas con los exámenes (hojas sin número)."""
     reader = SheetReader()
-    infos = [read_key(reader, k) for k in key_files]
-    for k in infos:
-        log(f"Clave {k['archivo']}: " + (k["error"] or f"modelo {k['modelo'] or '(sin marcar)'}, "
-                                                  f"{len(k['clave'])} preguntas, {k['opciones']} opciones"))
-    keys = build_keys(infos)
     out_xlsx = Path(out_xlsx)
     rev_dir = out_xlsx.with_name(out_xlsx.stem + "_revision")
     rev_dir.mkdir(parents=True, exist_ok=True)
-    rows = correct(reader, keys, student_files, penalty, rev_dir, log)
+    if mixed:
+        log("Leyendo todas las hojas…")
+        items = read_all(reader, list(key_files) + list(student_files), log)
+        infos, items = split_keys(items)
+        if not infos:
+            raise ValueError("No hay ninguna hoja sin número: no encuentro la clave")
+    else:
+        infos = [read_key(reader, k) for k in key_files]
+        items = None
+    for line in describe_keys(infos):
+        log("Clave " + line)
+    keys = build_keys(infos)
+    log(f"Penalización: {penalty_label(penalty)}")
+    if items is None:
+        items = read_all(reader, student_files, log)
+    rows = grade_items(reader, items, keys, penalty, rev_dir, log)
     write_excel(out_xlsx, rows, keys, penalty)
     log(f"\nExcel guardado en: {out_xlsx}\nImágenes de revisión: {rev_dir}")
     return rows
 
 
 # =========================================================================== consola interactiva
+def ask_penalty():
+    print("3) ¿Cuánto resta cada fallo?")
+    for i, (code, v, label) in enumerate(PENALTIES, 1):
+        print(f"     {i}. {label}")
+    print(f"     {len(PENALTIES) + 1}. Otro valor")
+    while True:
+        op = input("   Elige [1]: ").strip() or "1"
+        try:
+            if op.isdigit() and 1 <= int(op) <= len(PENALTIES):
+                return PENALTIES[int(op) - 1][1]
+            if op == str(len(PENALTIES) + 1):
+                return parse_penalty(input("   Escribe cuánto resta (por ejemplo 0,2 o 1/5): "))
+        except (ValueError, ZeroDivisionError):
+            pass
+        print("   No lo entiendo, prueba otra vez.")
+
+
+def ask_files(prompt):
+    while True:
+        files = expand_inputs(parse_dropped(input(prompt)))
+        if files:
+            return files
+        print("   No encuentro esos archivos. Prueba otra vez.")
+
+
 def console():
     print(f"\n=== Corrector OMR v{VERSION} (modo consola) ===")
     print("Arrastra los archivos a esta ventana y pulsa Enter.\n")
-    keys = []
-    while not keys:
-        keys = expand_inputs(parse_dropped(input("1) Hoja(s) CLAVE con las respuestas correctas: ")))
-        if not keys:
-            print("   No encuentro esos archivos. Prueba otra vez.")
-    students = []
-    while not students:
-        students = expand_inputs(parse_dropped(input("2) Exámenes de los alumnos (archivos o carpeta): ")))
-        if not students:
-            print("   No encuentro esos archivos. Prueba otra vez.")
-    pen = input("3) Puntos que resta cada fallo [0]: ").strip().replace(",", ".") or "0"
+    mode = input("¿La clave va en el mismo escaneo que los exámenes? (s/N): ").strip().lower()
+    mixed = mode.startswith("s")
+    if mixed:
+        print("   La clave debe ser una hoja SIN número; el resto, hojas numeradas.")
+        keys, students = [], ask_files("1-2) Archivos con la clave y los exámenes: ")
+    else:
+        keys = ask_files("1) Hoja(s) CLAVE con las respuestas correctas: ")
+        students = ask_files("2) Exámenes de los alumnos (archivos o carpeta): ")
+    pen = ask_penalty()
     out = Path(students[0]).parent / "resultados_test.xlsx"
     o = input(f"4) Guardar el Excel en [{out}]: ").strip()
     if o:
         out = Path(parse_dropped(o)[0])
     print()
     try:
-        run_batch(keys, students, out, float(pen))
+        run_batch(keys, students, out, pen, mixed=mixed)
     except Exception as e:                                   # noqa: BLE001
         print(f"\nERROR: {e}")
     input("\nPulsa Enter para salir.")
@@ -522,41 +623,61 @@ h2{font-size:15px;margin:0 0 4px}.hint{color:var(--mut);font-size:13px;margin:0 
 .drop.over{border-color:#111;background:#f0f0ee;color:#111}
 table{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px}
 th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #eee}th{font-size:12px;color:var(--mut);font-weight:600}
-select,input[type=number]{font:inherit;padding:3px 6px;border:1px solid var(--line);border-radius:6px}
+select,input{font:inherit;padding:4px 8px;border:1px solid var(--line);border-radius:6px}
 button{font:inherit;border:0;border-radius:8px;padding:9px 16px;cursor:pointer;background:#111;color:#fff}
 button.sec{background:#e9e9e6;color:#111}button:disabled{opacity:.4;cursor:default}
-.x{background:none;color:var(--mut);padding:2px 6px}.err{color:var(--bad)}.okc{color:var(--ok)}
+.x{background:none;color:var(--mut);padding:2px 6px}.err{color:var(--bad)}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.seg{display:inline-flex;border:1px solid #111;border-radius:9px;overflow:hidden}
+.seg button{border-radius:0;background:#fff;color:#111;padding:8px 14px}.seg button.on{background:#111;color:#fff}
+.pills{display:flex;gap:6px;flex-wrap:wrap}.pills label{border:1px solid var(--line);border-radius:20px;padding:5px 12px;cursor:pointer;font-size:14px;user-select:none}
+.pills input{display:none}.pills label:has(input:checked){background:#111;color:#fff;border-color:#111}
 .bar{height:8px;background:#eee;border-radius:4px;overflow:hidden;flex:1;min-width:160px}.bar>i{display:block;height:100%;width:0;background:#111;transition:.2s}
-.nota{font-weight:700}.rev{color:var(--warn);font-size:13px}
+.nota{font-weight:700}.rev{color:var(--warn);font-size:13px}.info{font-size:13px;background:#f4f4f1;border-radius:8px;padding:8px 12px;margin-top:12px}
+[hidden]{display:none!important}
 </style></head><body>
 <header><h1>Corrector de hojas de respuestas</h1><small>v__V__ · todo se procesa en este ordenador</small></header>
 <main>
-<section><h2>1. Hoja(s) clave</h2>
-<p class="hint">Arrastra la hoja rellenada con las respuestas correctas (la del 10). Si hay varios modelos, arrastra una por modelo con su burbuja de MODELO marcada; puedes cambiar el modelo detectado.</p>
+<section><h2>¿Cómo has escaneado?</h2>
+<p class="hint">Puedes pasar la clave en un archivo aparte o escanearlo todo de golpe, con la clave mezclada entre los exámenes.</p>
+<div class="seg"><button id="m1" class="on">Clave y exámenes por separado</button><button id="m2">Todo junto en el mismo escaneo</button></div>
+</section>
+<section id="sk"><h2>1. Hoja(s) clave</h2>
+<p class="hint">Arrastra la hoja rellenada con las respuestas correctas (la del 10). Si hay varios modelos, una por modelo con su burbuja de MODELO marcada; puedes cambiar el modelo detectado.</p>
 <div class="drop" id="dk">Arrastra aquí las claves (foto o PDF) o haz clic para elegirlas</div>
 <input type="file" id="fk" multiple accept=".pdf,image/*" hidden>
 <table id="tk" hidden><thead><tr><th>Archivo</th><th>Modelo</th><th>Preguntas</th><th>Opciones</th><th></th></tr></thead><tbody></tbody></table>
 </section>
-<section><h2>2. Exámenes de los alumnos</h2>
-<p class="hint">Fotos o PDF escaneados (un PDF puede tener muchas páginas). Puedes arrastrar varios a la vez.</p>
+<section id="ss"><h2 id="h2s">2. Exámenes de los alumnos</h2>
+<p class="hint" id="hs">Fotos o PDF escaneados (un PDF puede tener muchas páginas). Puedes arrastrar varios a la vez.</p>
 <div class="drop" id="ds">Arrastra aquí los exámenes o haz clic para elegirlos</div>
 <input type="file" id="fs" multiple accept=".pdf,image/*" hidden>
-<p id="ls" class="hint" style="margin-top:10px"></p>
+<div class="row" style="margin-top:10px"><span id="ls" class="hint" style="margin:0"></span><button class="x" id="cls" hidden>Quitar todos</button></div>
 </section>
-<section><h2>3. Corregir</h2>
-<div class="row"><label>Restar por cada fallo <input type="number" id="pen" value="0" step="0.05" min="0" style="width:80px"></label>
-<button id="go" disabled>Corregir</button><button class="sec" id="reset">Empezar de nuevo</button>
+<section><h2 id="h2c">3. Corregir</h2>
+<p class="hint">¿Cuánto resta cada fallo? Lo habitual: un tercio con 4 opciones y un cuarto con 5.</p>
+<div class="pills" id="pen">
+<label><input type="radio" name="p" value="0" checked>No resta</label>
+<label><input type="radio" name="p" value="1">1 fallo = −1 acierto</label>
+<label><input type="radio" name="p" value="1/2">Medio</label>
+<label><input type="radio" name="p" value="1/3">Un tercio</label>
+<label><input type="radio" name="p" value="1/4">Un cuarto</label>
+<label><input type="radio" name="p" value="otro">Otro…</label>
+<input id="pother" placeholder="p. ej. 0,2 o 1/5" style="width:150px" hidden>
+</div>
+<div class="row" style="margin-top:14px"><button id="go" disabled>Corregir</button><button class="sec" id="reset">Empezar de nuevo</button>
 <div class="bar"><i id="pb"></i></div><span id="st" class="hint" style="margin:0"></span></div>
-<div id="res" hidden><div class="row" style="margin-top:14px"><a id="dx"><button>Descargar Excel</button></a>
+<div id="res" hidden>
+<div class="info" id="kinfo"></div>
+<div class="row" style="margin-top:14px"><a id="dx"><button>Descargar Excel</button></a>
 <a id="dz"><button class="sec">Imágenes de revisión (.zip)</button></a></div>
 <table id="tr"><thead><tr><th>Nº hoja</th><th>Modelo</th><th>NIA</th><th>Aciertos</th><th>Fallos</th><th>Blanco</th><th>Nota</th><th>Revisar</th></tr></thead><tbody></tbody></table></div>
 </section>
 <p class="hint" style="text-align:center"><a href="#" id="quit">Cerrar el corrector</a></p>
 </main>
 <script>
-const $=s=>document.querySelector(s);let keys=[],nstud=0;
-function zone(dz,inp,role){dz.onclick=()=>inp.click();inp.onchange=()=>up([...inp.files],role);
+const $=s=>document.querySelector(s);let keys=[],nstud=0,junto=false;
+function zone(dz,inp,role){dz.onclick=()=>inp.click();inp.onchange=()=>{up([...inp.files],role);inp.value=''};
  dz.ondragover=e=>{e.preventDefault();dz.classList.add('over')};dz.ondragleave=()=>dz.classList.remove('over');
  dz.ondrop=e=>{e.preventDefault();dz.classList.remove('over');up([...e.dataTransfer.files],role)}}
 async function up(files,role){for(const f of files){
@@ -564,26 +685,36 @@ async function up(files,role){for(const f of files){
  const r=await fetch('/api/subir?rol='+role+'&nombre='+encodeURIComponent(f.name),{method:'POST',body:f});
  const j=await r.json();if(role=='clave')keys.push(j);else nstud=j.total;}
  $('#st').textContent='';draw()}
+function mode(j){junto=j;$('#m1').classList.toggle('on',!j);$('#m2').classList.toggle('on',j);$('#sk').hidden=j;
+ $('#h2s').textContent=j?'1. Escaneo con la clave y los exámenes':'2. Exámenes de los alumnos';
+ $('#h2c').textContent=j?'2. Corregir':'3. Corregir';
+ $('#hs').textContent=j?'Arrastra todo junto. La clave tiene que ser una hoja SIN número (sin QR) y puede ir en cualquier página; si hay varios modelos, una clave por modelo con su MODELO marcado. Los exámenes, en hojas numeradas.':'Fotos o PDF escaneados (un PDF puede tener muchas páginas). Puedes arrastrar varios a la vez.';
+ $('#ds').textContent=j?'Arrastra aquí el escaneo completo (clave + exámenes) o haz clic para elegirlo':'Arrastra aquí los exámenes o haz clic para elegirlos';draw()}
+$('#m1').onclick=()=>mode(false);$('#m2').onclick=()=>mode(true);
+function pen(){const v=document.querySelector('input[name=p]:checked').value;return v=='otro'?$('#pother').value:v}
+document.querySelectorAll('input[name=p]').forEach(r=>r.onchange=()=>{const o=r.value=='otro'&&r.checked;$('#pother').hidden=!o;if(o)$('#pother').focus()});
 function draw(){const tb=$('#tk tbody');tb.innerHTML='';$('#tk').hidden=!keys.length;
  keys.forEach((k,i)=>{const tr=document.createElement('tr');
   const sel=`<select data-i="${i}">`+['','A','B','C','D'].map(m=>`<option value="${m}" ${k.modelo==m?'selected':''}>${m||'Único / sin modelo'}</option>`).join('')+'</select>';
   tr.innerHTML=`<td>${k.archivo}</td><td>${k.error?'':sel}</td><td>${k.error?'<span class=err>'+k.error+'</span>':k.preguntas}</td><td>${k.opciones||''}</td><td><button class="x" data-d="${i}">✕</button></td>`;tb.appendChild(tr)});
  tb.querySelectorAll('select').forEach(s=>s.onchange=()=>keys[s.dataset.i].modelo=s.value);
  tb.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{const k=keys.splice(b.dataset.d,1)[0];await fetch('/api/borrar?id='+k.id,{method:'POST'});draw()});
- $('#ls').textContent=nstud?nstud+' archivo(s) de alumnos cargados':'';
- $('#go').disabled=!(keys.some(k=>!k.error)&&nstud)}
-$('#go').onclick=async()=>{$('#go').disabled=true;$('#res').hidden=true;
- const body={claves:keys.filter(k=>!k.error).map(k=>({id:k.id,modelo:k.modelo})),penalizacion:parseFloat($('#pen').value||0)};
+ $('#ls').textContent=nstud?nstud+' archivo(s) cargados':'';$('#cls').hidden=!nstud;
+ $('#go').disabled=!(nstud&&(junto||keys.some(k=>!k.error)))}
+$('#cls').onclick=async()=>{await fetch('/api/borrar?rol=alumno',{method:'POST'});nstud=0;draw()};
+$('#go').onclick=async()=>{$('#go').disabled=true;$('#res').hidden=true;$('#st').textContent='';
+ const body={junto,claves:keys.filter(k=>!k.error).map(k=>({id:k.id,modelo:k.modelo})),penalizacion:pen()};
  const r=await fetch('/api/corregir',{method:'POST',body:JSON.stringify(body)});const j=await r.json();
  if(j.error){$('#st').innerHTML='<span class=err>'+j.error+'</span>';$('#go').disabled=false;return}
  const t=setInterval(async()=>{const e=await (await fetch('/api/estado')).json();
-  $('#pb').style.width=(e.total?100*e.hecho/e.total:0)+'%';$('#st').textContent=e.total?e.hecho+' / '+e.total:'';
-  if(e.error){clearInterval(t);$('#st').innerHTML='<span class=err>'+e.error+'</span>';$('#go').disabled=false}
-  if(e.fin){clearInterval(t);show(e.filas);$('#go').disabled=false}},400)}
-function show(rows){const tb=$('#tr tbody');tb.innerHTML='';rows.forEach(r=>{const tr=document.createElement('tr');
+  $('#pb').style.width=(e.total?100*e.hecho/e.total:0)+'%';$('#st').textContent=e.total?'Leyendo hoja '+e.hecho+' de '+e.total:'';
+  if(e.error){clearInterval(t);$('#st').innerHTML='<span class=err>'+e.error+'</span>'+(e.claves&&e.claves.length?'<br>Claves encontradas: '+e.claves.join(' · '):'');$('#go').disabled=false}
+  if(e.fin){clearInterval(t);show(e);$('#go').disabled=false}},400)}
+function show(e){const tb=$('#tr tbody');tb.innerHTML='';e.filas.forEach(r=>{const tr=document.createElement('tr');
  tr.innerHTML=`<td>${r.hoja??'—'}</td><td>${r.modelo||'—'}</td><td>${r.nia||''}</td><td>${r.aciertos??''}</td><td>${r.fallos??''}</td><td>${r.blanco??''}</td><td class=nota>${r.nota??'—'}</td><td class=rev>${r.revisar}</td>`;tb.appendChild(tr)});
+ $('#kinfo').innerHTML=(e.claves&&e.claves.length?'<b>Claves encontradas en el escaneo:</b><br>'+e.claves.join('<br>')+'<br>':'')+'<b>Penalización:</b> '+e.penalizacion;
  $('#dx').href='/descargar/resultados_test.xlsx';$('#dz').href='/descargar/revision.zip';$('#res').hidden=false;$('#st').textContent='Terminado'}
-$('#reset').onclick=async()=>{await fetch('/api/reiniciar',{method:'POST'});keys=[];nstud=0;$('#res').hidden=true;$('#pb').style.width=0;draw()}
+$('#reset').onclick=async()=>{await fetch('/api/reiniciar',{method:'POST'});keys=[];nstud=0;$('#res').hidden=true;$('#pb').style.width=0;$('#st').textContent='';draw()}
 $('#quit').onclick=async e=>{e.preventDefault();await fetch('/api/salir',{method:'POST'});document.body.innerHTML='<main><section><h2>Corrector cerrado</h2><p class=hint>Ya puedes cerrar esta pestaña.</p></section></main>'}
 zone($('#dk'),$('#fk'),'clave');zone($('#ds'),$('#fs'),'alumno');
 </script></body></html>"""
@@ -618,15 +749,16 @@ class Session:
         self.students.append(p)
         return {"id": str(self.n), "total": len(self.students)}
 
-    def start(self, chosen, penalty):
-        infos = []
-        for c in chosen:
-            k = self.keys.get(str(c["id"]))
-            if k:
-                k = dict(k, modelo=c.get("modelo", ""))
-                infos.append(k)
-        keys = build_keys(infos)                          # lanza ValueError con mensaje claro
-        self.state = {"hecho": 0, "total": 0, "fin": False, "error": "", "filas": []}
+    def start(self, chosen, penalty, mixed=False):
+        keys = None
+        if not mixed:
+            infos = [dict(self.keys[str(c["id"])], modelo=c.get("modelo", ""))
+                     for c in chosen if str(c["id"]) in self.keys]
+            keys = build_keys(infos)                      # lanza ValueError con mensaje claro
+        elif not self.students:
+            raise ValueError("Arrastra primero el escaneo con la clave y los exámenes")
+        self.state = {"hecho": 0, "total": 0, "fin": False, "error": "", "filas": [], "claves": [],
+                      "penalizacion": penalty_label(penalty)}
 
         def prog(i, n):
             self.state.update(hecho=i, total=n)
@@ -636,14 +768,22 @@ class Session:
                 out = self.dir / "salida"
                 shutil.rmtree(out, ignore_errors=True)
                 (out / "revision").mkdir(parents=True)
-                rows = correct(self.reader, keys, self.students, penalty, out / "revision", log=lambda *_: None,
-                               progress=prog)
-                write_excel(out / "resultados_test.xlsx", rows, keys, penalty)
+                items = read_all(self.reader, self.students, log=lambda *_: None, progress=prog)
+                k = keys
+                if mixed:
+                    infos, items_ = split_keys(items)
+                    self.state["claves"] = describe_keys(infos)
+                    if not infos:
+                        raise ValueError("No encuentro ninguna hoja sin número para usar como clave")
+                    k = build_keys(infos)
+                    items[:] = items_
+                rows = grade_items(self.reader, items, k, penalty, out / "revision", log=lambda *_: None)
+                write_excel(out / "resultados_test.xlsx", rows, k, penalty)
                 with zipfile.ZipFile(out / "revision.zip", "w", zipfile.ZIP_DEFLATED) as z:
                     for f in sorted((out / "revision").glob("*.jpg")):
                         z.write(f, f.name)
                 rows.sort(key=lambda r: (r["hoja"] is None, r["hoja"] or 0, r["archivo"]))
-                self.state["filas"] = [{k: r[k] for k in ("hoja", "modelo", "nia", "aciertos", "fallos", "blanco",
+                self.state["filas"] = [{c: r[c] for c in ("hoja", "modelo", "nia", "aciertos", "fallos", "blanco",
                                                           "nota")} | {"revisar": "; ".join(r["revisar"])}
                                        for r in rows]
                 self.state["fin"] = True
@@ -699,10 +839,12 @@ def web(open_browser=True):
                     return self.send(200, S.save(q.get("rol", "alumno"), q.get("nombre", "archivo"), data))
                 if u.path == "/api/borrar":
                     S.keys.pop(q.get("id", ""), None)
+                    if q.get("rol") == "alumno":
+                        S.students.clear()
                     return self.send(200, {"ok": True})
                 if u.path == "/api/corregir":
                     b = json.loads(data or b"{}")
-                    S.start(b.get("claves", []), float(b.get("penalizacion", 0) or 0))
+                    S.start(b.get("claves", []), parse_penalty(b.get("penalizacion", 0)), bool(b.get("junto")))
                     return self.send(200, {"ok": True})
                 if u.path == "/api/reiniciar":
                     S.reset()
@@ -734,18 +876,22 @@ def web(open_browser=True):
 def main():
     ap = argparse.ArgumentParser(description=f"Corrector de hojas de respuestas OMR v{VERSION}")
     ap.add_argument("--claves", nargs="+", help="hoja(s) clave (foto o PDF); con varios modelos, una por modelo")
+    ap.add_argument("--todo", nargs="+", help="clave(s) y exámenes juntos: las hojas sin número se usan como clave")
     ap.add_argument("--alumnos", nargs="+", help="exámenes de los alumnos: archivos o carpetas")
     ap.add_argument("-o", "--salida", default="resultados_test.xlsx", help="Excel de resultados")
-    ap.add_argument("--penalizacion", type=float, default=0.0, help="puntos que resta cada fallo")
+    ap.add_argument("--penalizacion", default="0", help="lo que resta cada fallo: 0, 1, 1/2, 1/3, 1/4 o un número")
     ap.add_argument("--consola", action="store_true", help="modo consola: arrastrar archivos al terminal")
     ap.add_argument("--sin-navegador", action="store_true", help="no abrir el navegador automáticamente")
     a = ap.parse_args()
     if a.consola:
         return console()
+    pen = parse_penalty(a.penalizacion)
+    if a.todo:
+        return run_batch([], expand_inputs(a.todo + (a.alumnos or [])), a.salida, pen, mixed=True)
     if a.claves or a.alumnos:
         if not (a.claves and a.alumnos):
-            ap.error("indica --claves y --alumnos")
-        return run_batch(expand_inputs(a.claves), expand_inputs(a.alumnos), a.salida, a.penalizacion)
+            ap.error("indica --claves y --alumnos (o --todo si van juntos)")
+        return run_batch(expand_inputs(a.claves), expand_inputs(a.alumnos), a.salida, pen)
     web(open_browser=not a.sin_navegador)
 
 
