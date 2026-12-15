@@ -4,6 +4,8 @@ Hojas de respuestas para exámenes tipo test de **80 preguntas**, listas para im
 
 Hay versiones en **castellano** y **valenciano**, con **4 (A–D)** o **5 (A–E)** opciones por pregunta.
 
+📘 **¿Primera vez?** Sigue el [tutorial paso a paso con capturas](TUTORIAL.md) (también en [PDF](Tutorial_corrector_OMR.pdf)).
+
 ## Archivos
 
 | Archivo | Qué es |
@@ -21,6 +23,7 @@ Hay versiones en **castellano** y **valenciano**, con **4 (A–D)** o **5 (A–E
 | `layout_omr_v1.1_4.json`, `layout_omr_v1.1_5.json` | Posición exacta de cada burbuja; los usa el corrector |
 | `bubblesheet.py`, `variants.py`, `numbered.py` | Generadores de las hojas |
 | `ejemplo_resultados.xlsx` | Ejemplo del Excel que genera el corrector |
+| `TUTORIAL.md`, `Tutorial_corrector_OMR.pdf`, `tutorial/` | Tutorial para el profesorado con capturas |
 
 ## La hoja
 

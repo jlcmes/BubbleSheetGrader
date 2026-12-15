@@ -604,8 +604,10 @@ class Session:
 
     def save(self, role, name, data):
         self.n += 1
-        safe = re.sub(r"[^\w.\- ]", "_", Path(name).name)
-        p = self.dir / ("claves" if role == "clave" else "alumnos") / f"{self.n:04d}_{safe}"
+        safe = re.sub(r"[^\w.\- ]", "_", Path(name).name) or "archivo"
+        folder = self.dir / ("claves" if role == "clave" else "alumnos") / f"{self.n:04d}"
+        folder.mkdir(parents=True, exist_ok=True)
+        p = folder / safe                                  # conserva el nombre original
         p.write_bytes(data)
         if role == "clave":
             info = read_key(self.reader, p)
