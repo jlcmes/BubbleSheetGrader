@@ -8,11 +8,14 @@ Hay versiones en **castellano** y **valenciano**, con **4 (A–D)** o **5 (A–E
 
 | Archivo | Qué es |
 |---|---|
-| `Hoja_respuestas_80.pdf` | Hoja en castellano, A–D |
-| `Hoja_respuestas_80_ABCDE.pdf` | Hoja en castellano, A–E |
-| `Full_respostes_80_ABCD.pdf` | Full en valencià, A–D |
-| `Full_respostes_80_ABCDE.pdf` | Full en valencià, A–E |
-| `Hojas_numeradas_ABCD_001-030.pdf` | 30 hojas en castellano, A–D, numeradas del 1 al 30 con QR |
+| `Hoja_respuestas_80.pdf` | Hoja sin numerar en castellano, A–D (úsala para la **clave**) |
+| `Hoja_respuestas_80_ABCDE.pdf` | Hoja sin numerar en castellano, A–E (úsala para la **clave**) |
+| `Full_respostes_80_ABCD.pdf` | Full sense numerar en valencià, A–D (per a la **clau**) |
+| `Full_respostes_80_ABCDE.pdf` | Full sense numerar en valencià, A–E (per a la **clau**) |
+| `Hojas_numeradas_ABCD_001-030.pdf` | Pack de 30 hojas para el alumnado, castellano, A–D, numeradas 1–30 con QR |
+| `Hojas_numeradas_ABCDE_001-030.pdf` | Pack de 30 hojas para el alumnado, castellano, A–E, numeradas 1–30 con QR |
+| `Fulls_numerats_ABCD_001-030.pdf` | Pack de 30 fulls per a l'alumnat, valencià, A–D, numerats 1–30 amb QR |
+| `Fulls_numerats_ABCDE_001-030.pdf` | Pack de 30 fulls per a l'alumnat, valencià, A–E, numerats 1–30 amb QR |
 | `corrector_omr.py` | Corrector automático (ventana en el navegador o consola) |
 | `Corregir.bat` / `corregir.sh` | Lanzadores del corrector con doble clic (Windows / Linux y macOS) |
 | `layout_omr_v1.1_4.json`, `layout_omr_v1.1_5.json` | Posición exacta de cada burbuja; los usa el corrector |
@@ -59,7 +62,7 @@ pip install -r requirements.txt
 
 ### 1. La hoja clave
 
-Rellena una hoja con las respuestas correctas, la que tendría un **10**. Las preguntas que dejes en blanco en la clave no cuentan.
+Rellena una **hoja sin numerar** (sin QR) con las respuestas correctas, la que tendría un **10**. Así la clave no gasta ningún número del pack de alumnos. Usa la misma variante que el alumnado (idioma da igual; 4 o 5 opciones, igual). Las preguntas que dejes en blanco en la clave no cuentan.
 
 - **Examen único**: una sola clave; no hace falta marcar el modelo.
 - **Varios modelos**: una clave por modelo, con su burbuja de **MODELO** (A, B, C o D) rellena. Cada alumno se corrige con la clave del modelo que marque.
@@ -113,6 +116,7 @@ python3 corrector_omr.py --claves claveA.jpg claveB.pdf --alumnos lote.pdf -o no
 ```bash
 python3 variants.py                    # las 4 hojas sin numerar
 python3 numbered.py 30 1               # 30 hojas numeradas (castellano, A–D) desde la 1
+python3 numbered.py 30 31              # siguiente pack: hojas 31 a 60
 python3 numbered.py 30 31 va 5         # 30 fulls numerats (valencià, A–E) des del 31
 python3 bubblesheet.py --help          # todas las opciones
 ```
