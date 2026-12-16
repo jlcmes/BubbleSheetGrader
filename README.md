@@ -1,118 +1,124 @@
-# Hojas de respuestas tipo test y corrector automático — v1.4
+# Corrector Hoja de Burbujas
 
-Hojas de respuestas para exámenes tipo test de **80 preguntas**, listas para imprimir en **A4**, y un **corrector automático** que las lee a partir de **fotos de móvil o escaneos** y devuelve un **Excel** con las notas. Todo se procesa en tu dispositivo: no se envía nada a internet ni a ninguna IA.
+**[Castellano](#castellano) · [Valencià](#valencià)**
 
-Hay versiones en **castellano** y **valenciano**, con **4 (A–D)** o **5 (A–E)** opciones por pregunta.
+<p align="center"><a href="https://jlcmes.github.io/HojasTestBurbujas/"><img src="tutorial/qr_version_web.png" alt="QR de la versión web" width="210"></a><br>
+<b><a href="https://jlcmes.github.io/HojasTestBurbujas/">jlcmes.github.io/HojasTestBurbujas</a></b></p>
 
-<table>
-<tr>
-<td width="50%" valign="top">
+---
 
-### 📱 Desde el móvil, sin instalar nada
+## Castellano
 
-Escanea el QR o abre **[jlcmes.github.io/HojasTestBurbujas](https://jlcmes.github.io/HojasTestBurbujas/)** en el navegador del móvil y corrige con la cámara.
+### ¿Qué es?
 
-<p align="center"><a href="https://jlcmes.github.io/HojasTestBurbujas/"><img src="tutorial/qr_version_web.png" alt="QR de la versión web" width="200"></a></p>
+Unas **hojas de respuestas** para exámenes tipo test en papel y un **corrector automático**: haces el examen en papel, pasas las hojas por la cámara del móvil y obtienes las notas en un **Excel**.
 
-</td>
-<td width="50%" valign="top">
+- **Gratis** y sin registrarse.
+- **Sin instalar nada:** funciona en el navegador del móvil.
+- **Privado:** las fotos no salen de tu móvil; no se envía nada a internet ni a ninguna IA.
+- Hasta **80 preguntas**, **4 o 5 opciones** y hasta **4 modelos** de examen (A, B, C, D).
 
-### 💻 En el ordenador
+### Cómo se usa
 
-**Windows:** descarga el instalador de [Releases](https://github.com/jlcmes/HojasTestBurbujas/releases), haz doble clic en `Instalar_Windows.bat` y arrastra los escaneos.
+1. **Imprime las hojas**
+   - Para **la clave** (tus respuestas correctas): la hoja **sin número** → [Hoja_respuestas_80.pdf](Hoja_respuestas_80.pdf)
+   - Para **los alumnos**: las hojas **numeradas** → [Hojas_numeradas_ABCD_001-030.pdf](Hojas_numeradas_ABCD_001-030.pdf) (una por alumno y 2 o 3 de reserva)
+   - ¿5 opciones o en valenciano? Descarga [todas las hojas](https://github.com/jlcmes/HojasTestBurbujas/releases/download/v1.4/Hojas_respuestas_v1.4_PDF.zip).
+2. **Rellena la clave** con las respuestas correctas y **haz el examen** con los alumnos.
+3. **Abre el corrector en el móvil:** escanea el QR de arriba. Pulsa **Escáner continuo**, enfoca la clave y después ve pasando los exámenes: cada hoja se lee sola y ves su nota.
+4. **Descarga el Excel** con todas las notas.
 
-**LliureX / Linux / Mac:** ver [uso avanzado](TUTORIAL.md#parte-2--uso-avanzado-en-el-ordenador).
+### Tutorial paso a paso
 
-</td>
-</tr>
-</table>
+Un ejemplo completo con capturas, de principio a fin: **[leer el tutorial](TUTORIAL.md)** o **[descargarlo en PDF](Tutorial_corrector_OMR.pdf)**.
 
-📘 **¿Primera vez?** Sigue el [tutorial con un ejemplo completo paso a paso desde el móvil](TUTORIAL.md) (también en [PDF](Tutorial_corrector_OMR.pdf)).
+### ¿Prefieres corregir en el ordenador?
 
-📘 **Primera vegada?** Segueix el [tutorial en valencià](TUTORIAL_va.md) (també en [PDF](Tutorial_corrector_OMR_va.pdf)).
+Es útil si escaneas los exámenes con la fotocopiadora.
 
-## Versión web para el móvil (nuevo en v1.4, beta)
+- **Windows:** descarga el [instalador](https://github.com/jlcmes/HojasTestBurbujas/releases/download/v1.4/CorrectorHojaBurbujas_v1.4_Windows.zip), descomprímelo (clic derecho → *Extraer todo*) y haz doble clic en **Instalar_Windows.bat**. Te deja en el Escritorio el acceso directo **Corrector Hoja de Burbujas**.
+- **LliureX / Linux / Mac:** ver la [segunda parte del tutorial](TUTORIAL.md#parte-2--uso-avanzado-en-el-ordenador).
 
-👉 **[Abrir la versión web](https://jlcmes.github.io/HojasTestBurbujas/)** — no requiere instalación: basta con abrir el enlace en el navegador del móvil (Chrome en Android, Safari en iPhone).
+### Preguntas frecuentes
 
-Corrige con la **cámara del móvil**, sin instalar nada y sin enviar las fotos a ningún sitio: todo se procesa en el propio teléfono.
+- **¿Cuesta algo?** No. Es gratuito y no hay que darse de alta.
+- **¿Qué móvil necesito?** Cualquier Android o iPhone con el navegador actualizado (Chrome o Safari).
+- **¿Necesito internet?** Solo para abrir la página la primera vez. Si la añades a la pantalla de inicio, funciona sin conexión.
+- **¿Se guardan las fotos en algún sitio?** No. Todo se procesa en tu móvil.
+- **¿Cómo sabe qué hoja es la clave?** Porque es la única **sin número**. Los alumnos usan siempre las numeradas.
+- **Un alumno se ha equivocado de hoja.** Dale otra hoja numerada; las que sobran no afectan a nada.
 
-- **Escáner continuo:** apunta a la clave y ve pasando los exámenes; cada vez que la cámara ve las cuatro esquinas, lee la hoja sola, pita y muestra la nota.
-- También admite **fotos sueltas y PDF** escaneados (y, en el ordenador, arrastrarlos a la página).
-- Las hojas **sin número** se toman como clave; los modelos A–D se detectan solos.
-- Penalización por fallo, revisión de cada hoja con las marcas coloreadas y **Excel** para descargar o compartir.
-- Se puede **instalar como app** (menú del navegador → *Instalar aplicación* / *Añadir a pantalla de inicio*) y después funciona **sin conexión**.
-- Funciona en Android y iPhone con un navegador actualizado. La primera vez descarga unos 16 MB.
+---
 
-El código de la versión web está en la carpeta `docs/`.
+## Valencià
 
-## Instalación en Windows (recomendada)
+### Què és?
 
-Pensada para cualquier docente, sin conocimientos técnicos ni permisos de administrador:
+Uns **fulls de respostes** per a exàmens tipus test en paper i un **corrector automàtic**: fas l'examen en paper, passes els fulls per la càmera del mòbil i obtens les notes en un **Excel**.
 
-1. Descarga **`CorrectorHojaBurbujas_v1.4_Windows.zip`** de la sección [Releases](https://github.com/jlcmes/HojasTestBurbujas/releases).
-2. Clic derecho → **Extraer todo**.
-3. Doble clic en **`Instalar_Windows.bat`** (si sale *«Windows protegió su PC»*: **Más información → Ejecutar de todas formas**).
+- **Gratuït** i sense registrar-se.
+- **Sense instal·lar res:** funciona en el navegador del mòbil.
+- **Privat:** les fotos no ixen del teu mòbil; no s'envia res a internet ni a cap IA.
+- Fins a **80 preguntes**, **4 o 5 opcions** i fins a **4 models** d'examen (A, B, C, D).
 
-El instalador:
+### Com s'usa
 
-- instala **Python 3.13** solo para tu usuario si no tienes un Python compatible (3.10–3.13),
-- descarga los componentes que necesita en un entorno propio, sin tocar nada más del equipo,
-- crea el acceso directo **Corrector Hoja de Burbujas** en el Escritorio y en el menú Inicio,
-- añade **Desinstalar Corrector Hoja de Burbujas** al menú Inicio.
+1. **Imprimeix els fulls**
+   - Per a **la clau** (les teues respostes correctes): el full **sense número** → [Full_respostes_80_ABCD.pdf](Full_respostes_80_ABCD.pdf)
+   - Per a **l'alumnat**: els fulls **numerats** → [Fulls_numerats_ABCD_001-030.pdf](Fulls_numerats_ABCD_001-030.pdf) (un per alumne i 2 o 3 de reserva)
+   - Vols 5 opcions o en castellà? Descarrega [tots els fulls](https://github.com/jlcmes/HojasTestBurbujas/releases/download/v1.4/Hojas_respuestas_v1.4_PDF.zip).
+2. **Emplena la clau** amb les respostes correctes i **fes l'examen** amb l'alumnat.
+3. **Obri el corrector al mòbil:** escaneja el QR de dalt. Prem **Escáner continuo**, enfoca la clau i després ves passant els exàmens: cada full es llig tot sol i en veus la nota.
+4. **Descarrega l'Excel** amb totes les notes.
 
-El programa queda en `%LOCALAPPDATA%\CorrectorHojaBurbujas`. Para actualizar, basta con ejecutar el instalador de la versión nueva.
+> La interfície de l'aplicació està en castellà.
 
-## Cómo se usa
+### Tutorial pas a pas
 
-1. Imprime una **hoja sin numerar** para la clave y el **pack numerado** para el alumnado (alumnos + 2 o 3 de reserva).
-2. Rellena la clave con las respuestas correctas (la hoja del 10). Si hay varios modelos, una clave por modelo con su burbuja de **MODELO** marcada.
-3. El alumnado hace el examen y marca su modelo.
-4. Escanea o fotografía la clave y los exámenes: por separado o **todo junto en el mismo PDF**.
-5. Abre **Corrector Hoja de Burbujas**, arrastra los archivos, elige la penalización y pulsa **Corregir**.
-6. Descarga el **Excel** con las notas y revisa lo marcado en amarillo.
+Un exemple complet amb captures, de principi a fi: **[llegir el tutorial](TUTORIAL_va.md)** o **[descarregar-lo en PDF](Tutorial_corrector_OMR_va.pdf)**.
 
-## Archivos
+### Prefereixes corregir a l'ordinador?
+
+És útil si escanejes els exàmens amb la fotocopiadora.
+
+- **Windows:** descarrega l'[instal·lador](https://github.com/jlcmes/HojasTestBurbujas/releases/download/v1.4/CorrectorHojaBurbujas_v1.4_Windows.zip), descomprimeix-lo (clic dret → *Extrau-ho tot*) i fes doble clic en **Instalar_Windows.bat**. Et deixa a l'Escriptori l'accés directe **Corrector Hoja de Burbujas**.
+- **LliureX / Linux / Mac:** mira la [segona part del tutorial](TUTORIAL_va.md#part-2--ús-avançat-a-lordinador).
+
+### Preguntes freqüents
+
+- **Costa alguna cosa?** No. És gratuït i no cal donar-se d'alta.
+- **Quin mòbil necessite?** Qualsevol Android o iPhone amb el navegador actualitzat (Chrome o Safari).
+- **Necessite internet?** Només per a obrir la pàgina la primera vegada. Si l'afiges a la pantalla d'inici, funciona sense connexió.
+- **Es guarden les fotos en algun lloc?** No. Tot es processa al teu mòbil.
+- **Com sap quin full és la clau?** Perquè és l'únic **sense número**. L'alumnat usa sempre els numerats.
+- **Un alumne s'ha equivocat de full.** Dona-li un altre full numerat; els que sobren no afecten res.
+
+---
+
+<details>
+<summary><b>Información técnica · Informació tècnica</b> (no hace falta para usarlo)</summary>
+
+### Archivos del repositorio
 
 | Archivo | Qué es |
 |---|---|
-| `Hoja_respuestas_80.pdf`, `Hoja_respuestas_80_ABCDE.pdf` | Hojas sin numerar en castellano, A–D y A–E (para la **clave**) |
-| `Full_respostes_80_ABCD.pdf`, `Full_respostes_80_ABCDE.pdf` | Fulls sense numerar en valencià, A–D i A–E (per a la **clau**) |
-| `Hojas_numeradas_ABCD_001-030.pdf`, `Hojas_numeradas_ABCDE_001-030.pdf` | Packs de 30 hojas numeradas con QR, castellano |
-| `Fulls_numerats_ABCD_001-030.pdf`, `Fulls_numerats_ABCDE_001-030.pdf` | Packs de 30 fulls numerats amb QR, valencià |
+| `Hoja_respuestas_80.pdf`, `Hoja_respuestas_80_ABCDE.pdf` | Hojas sin numerar en castellano, A–D y A–E (para la clave) |
+| `Full_respostes_80_ABCD.pdf`, `Full_respostes_80_ABCDE.pdf` | Fulls sense numerar en valencià, A–D i A–E (per a la clau) |
+| `Hojas_numeradas_*_001-030.pdf`, `Fulls_numerats_*_001-030.pdf` | Packs de 30 hojas numeradas con QR |
+| `docs/` | Versión web (se publica con GitHub Pages) |
+| `corrector_omr.py` | Corrector de escritorio (ventana en el navegador o consola) |
 | `Instalar_Windows.bat`, `windows/` | Instalador para Windows, desinstalador e icono |
-| `corrector_omr.py` | Corrector automático (ventana en el navegador o consola) |
-| `layout_omr_v1.1_4.json`, `layout_omr_v1.1_5.json` | Posición exacta de cada burbuja; los usa el corrector |
 | `Corregir.bat`, `corregir.sh` | Abren el corrector sin instalador (para quien ya tiene Python) |
+| `layout_omr_v1.1_4.json`, `layout_omr_v1.1_5.json` | Posición exacta de cada burbuja |
 | `bubblesheet.py`, `variants.py`, `numbered.py` | Generadores de las hojas |
-| `TUTORIAL.md`, `Tutorial_corrector_OMR.pdf` | Tutorial para el profesorado con capturas (castellano) |
-| `TUTORIAL_va.md`, `Tutorial_corrector_OMR_va.pdf` | Tutorial per al professorat (valencià) |
-| `tutorial/` | Imágenes de los tutoriales |
-| `ejemplo_resultados.xlsx` | Ejemplo del Excel que genera el corrector |
+| `TUTORIAL.md`, `TUTORIAL_va.md`, `Tutorial_corrector_OMR*.pdf`, `tutorial/` | Tutoriales e imágenes |
+| `ejemplo_resultados.xlsx` | Ejemplo del Excel de resultados |
 
-## La hoja
+### Cómo lee las hojas
 
-- **Datos personales** en un bloque propio (fácil de tapar para anonimizar): nombre y apellidos en cuadrícula, módulo/asignatura, grupo/curso y fecha.
-- **Instrucciones** con ejemplos de marcas correctas (incluida la corrección con una X grande) e incorrectas.
-- **Código de examen** (4 cifras) y **NIA** (8 cifras) con burbujas.
-- Cabecera de respuestas con **nº de hoja**, **MODELO** (A–D), **RESPUESTAS** y **NOTA**.
-- **80 preguntas** en un único bloque de 4 columnas.
-- **QR** con el nº de hoja (solo en las hojas numeradas) y **marcas ArUco** en las esquinas para enderezar fotos torcidas o impresas con «ajustar a página».
+Marcas ArUco en las esquinas para enderezar fotos torcidas o impresas con «ajustar a página», QR con el número de hoja, detección automática de 4 o 5 opciones, modelos A–D, NIA y código de examen, y respuestas tachadas con una X grande. La versión web y la de escritorio usan el mismo método (OpenCV) y dan los mismos resultados.
 
-Las hojas siguen siendo la **plantilla v1.1**: las que ya hayas impreso sirven con el corrector v1.4 (escritorio y web).
-
-## El corrector
-
-- **Dos formas de pasar la clave:** en un archivo aparte, o mezclada entre los exámenes en el mismo escaneo (las hojas sin número se toman como clave).
-- **Varios modelos:** cada examen se corrige con la clave del modelo que marque el alumno.
-- **Penalización por fallo:** no resta, 1, medio, un tercio, un cuarto u otro valor.
-- Detecta solo si la hoja es de **4 o 5 opciones**.
-- Una burbuja rellena con una **X grande** encima se considera anulada; las marcas dudosas se señalan para revisar.
-- **Excel** con nº de hoja, columna *Alumno/a* para tu lista, modelo, NIA, código, aciertos, fallos, en blanco, nota y cada respuesta coloreada; pestañas *Claves* y *Leyenda*.
-- **Imágenes de revisión** de cada hoja con los datos personales tapados.
-- Abierto desde el acceso directo, **se cierra solo** al cerrar la pestaña del navegador.
-
-### Uso avanzado (LliureX, Linux, Mac o consola)
+### Corrector de escritorio desde la terminal
 
 ```bash
 pip install -r requirements.txt
@@ -122,36 +128,25 @@ python3 corrector_omr.py --claves claveA.jpg claveB.pdf --alumnos escaneos/ -o n
 python3 corrector_omr.py --todo escaneo_completo.pdf -o notas.xlsx --penalizacion 1/4
 ```
 
-En LliureX puede que tengas que usar `pip3`.
-
-## Generar o modificar las hojas
+### Generar o modificar las hojas
 
 ```bash
 python3 variants.py                    # las 4 hojas sin numerar
 python3 numbered.py 30 1               # 30 hojas numeradas (castellano, A–D) desde la 1
 python3 numbered.py 30 31              # siguiente pack: hojas 31 a 60
 python3 numbered.py 30 1 va 5          # 30 fulls numerats (valencià, A–E)
-python3 bubblesheet.py --help          # todas las opciones
 ```
 
-## Historial de versiones
+### Historial de versiones
 
-**v1.4**
-- Corrección: el campo de penalización «Otro…» no se veía; ahora aparece y acepta el valor con o sin signo.
-- Versión web para el móvil (PWA) en `docs/`: corrección con la cámara, escáner continuo, fotos y PDF, Excel, instalable y sin conexión. Usa el mismo método de lectura que el corrector de escritorio (OpenCV), con resultados idénticos en las pruebas.
+**v1.4**: versión web para el móvil (`docs/`), con escáner continuo, fotos y PDF, Excel, instalable y sin conexión. Corregido el campo de penalización «Otro…». Tutoriales en castellano y valenciano.
+**v1.2**: instalador para Windows con acceso directo y desinstalador; el corrector se cierra solo al cerrar la pestaña.
+**v1.1**: esquinas ArUco, QR, modelos A–D, corrector con clave aparte o mezclada, penalizaciones y Excel; packs numerados en castellano y valenciano.
 
-**v1.2**
-- Instalador para Windows: instala Python si hace falta, los componentes y el acceso directo **Corrector Hoja de Burbujas**; incluye desinstalador.
-- El corrector se cierra solo al cerrar la pestaña del navegador.
-- Tutorial actualizado con la instalación.
+</details>
 
-**v1.1**
-- Esquinas ArUco, nº de hoja con QR, modelos A–D y bloque de datos personales separado.
-- Corrector con ventana en el navegador, clave aparte o mezclada, penalizaciones prefijadas y Excel de resultados.
-- Packs de 30 hojas numeradas en castellano y valenciano, A–D y A–E.
+---
 
-## Licencia
+**Licencia · Llicència:** [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.es). Se puede usar, adaptar y compartir citando la autoría y con la misma licencia · Es pot usar, adaptar i compartir citant l'autoria i amb la mateixa llicència.
 
-[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.es). Puedes usar, adaptar y compartir estas hojas y el programa citando la autoría y manteniendo la misma licencia.
-
-> Versión de pruebas. Revisa siempre las hojas marcadas para revisar antes de dar las notas por buenas.
+> Versión de pruebas: revisa siempre las hojas marcadas en amarillo antes de dar las notas por buenas · Versió de proves: revisa sempre els fulls marcats en groc abans de donar les notes per bones.
