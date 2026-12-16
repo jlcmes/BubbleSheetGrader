@@ -29,7 +29,7 @@ El código de la versión web está en la carpeta `docs/`.
 
 Pensada para cualquier docente, sin conocimientos técnicos ni permisos de administrador:
 
-1. Descarga **`CorrectorHojaBurbujas_v1.2_Windows.zip`** de la sección [Releases](https://github.com/jlcmes/HojasTestBurbujas/releases).
+1. Descarga **`CorrectorHojaBurbujas_v1.4_Windows.zip`** de la sección [Releases](https://github.com/jlcmes/HojasTestBurbujas/releases).
 2. Clic derecho → **Extraer todo**.
 3. Doble clic en **`Instalar_Windows.bat`** (si sale *«Windows protegió su PC»*: **Más información → Ejecutar de todas formas**).
 
@@ -76,7 +76,7 @@ El programa queda en `%LOCALAPPDATA%\CorrectorHojaBurbujas`. Para actualizar, ba
 - **80 preguntas** en un único bloque de 4 columnas.
 - **QR** con el nº de hoja (solo en las hojas numeradas) y **marcas ArUco** en las esquinas para enderezar fotos torcidas o impresas con «ajustar a página».
 
-Las hojas siguen siendo la **plantilla v1.1**: las que ya hayas impreso sirven con el corrector v1.2.
+Las hojas siguen siendo la **plantilla v1.1**: las que ya hayas impreso sirven con el corrector v1.4 (escritorio y web).
 
 ## El corrector
 
@@ -114,6 +114,7 @@ python3 bubblesheet.py --help          # todas las opciones
 ## Historial de versiones
 
 **v1.4**
+- Corrección: el campo de penalización «Otro…» no se veía; ahora aparece y acepta el valor con o sin signo.
 - Versión web para el móvil (PWA) en `docs/`: corrección con la cámara, escáner continuo, fotos y PDF, Excel, instalable y sin conexión. Usa el mismo método de lectura que el corrector de escritorio (OpenCV), con resultados idénticos en las pruebas.
 
 **v1.2**

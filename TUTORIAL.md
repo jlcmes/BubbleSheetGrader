@@ -14,7 +14,7 @@ Guía paso a paso para el profesorado. En unos 10 minutos tendrás el Excel con 
 
 No hace falta saber nada de informática ni ser administrador del equipo.
 
-1. Descarga **`CorrectorHojaBurbujas_v1.2_Windows.zip`** desde la página de [Releases del repositorio](https://github.com/jlcmes/HojasTestBurbujas/releases).
+1. Descarga **`CorrectorHojaBurbujas_v1.4_Windows.zip`** desde la página de [Releases del repositorio](https://github.com/jlcmes/HojasTestBurbujas/releases).
 2. Haz clic derecho sobre el ZIP → **Extraer todo…** → **Extraer**. Es importante descomprimirlo: si lo abres sin extraer, no funciona.
 3. En la carpeta extraída, haz doble clic en **`Instalar_Windows.bat`**.
    - Si aparece un aviso azul *«Windows protegió su PC»*, pulsa **Más información** y luego **Ejecutar de todas formas**.
@@ -29,6 +29,14 @@ Al terminar tendrás en el Escritorio (y en el menú Inicio) el acceso directo *
 > - Necesita internet solo durante la instalación. Después funciona sin conexión.
 > - **Actualizar:** ejecuta el `Instalar_Windows.bat` de la versión nueva; reemplaza el programa y conserva lo demás.
 > - **Quitarlo:** menú Inicio → **Desinstalar Corrector Hoja de Burbujas**.
+
+---
+
+## ¿Sin ordenador? Corrige con el móvil
+
+También puedes corregir con el móvil, **sin instalar nada**: abre **[jlcmes.github.io/HojasTestBurbujas](https://jlcmes.github.io/HojasTestBurbujas/)** en Chrome (Android) o Safari (iPhone). Fotografía la clave y ve pasando los exámenes con el **escáner continuo**: cada hoja se lee sola y ves la nota al momento. Al final descargas o compartes el mismo Excel. Las fotos no salen del móvil.
+
+Los pasos 1 a 3 (imprimir, rellenar la clave y hacer el examen) son iguales.
 
 ---
 

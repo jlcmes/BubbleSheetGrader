@@ -38,7 +38,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 import cv2
 import numpy as np
 
-VERSION = "1.2"                             # versión del programa (las hojas siguen siendo la plantilla v1.1)
+VERSION = "1.4"                             # versión del programa (las hojas siguen siendo la plantilla v1.1)
 HERE = Path(__file__).resolve().parent
 PPM = 10                                    # píxeles por mm de la hoja enderezada
 IMG_EXT = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".bmp", ".webp"}
