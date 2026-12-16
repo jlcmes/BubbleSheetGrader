@@ -4,11 +4,30 @@ Hojas de respuestas para exámenes tipo test de **80 preguntas**, listas para im
 
 Hay versiones en **castellano** y **valenciano**, con **4 (A–D)** o **5 (A–E)** opciones por pregunta.
 
-| 📱 **Desde el móvil, sin instalar nada** | 💻 **En el ordenador (Windows)** |
-|---|---|
-| Abre **[jlcmes.github.io/HojasTestBurbujas](https://jlcmes.github.io/HojasTestBurbujas/)** en el navegador del móvil y corrige con la cámara. | Descarga el instalador de [Releases](https://github.com/jlcmes/HojasTestBurbujas/releases) y arrastra los escaneos. |
+<table>
+<tr>
+<td width="50%" valign="top">
 
-📘 **¿Primera vez?** Sigue el [tutorial paso a paso con capturas](TUTORIAL.md) (también en [PDF](Tutorial_corrector_OMR.pdf)).
+### 📱 Desde el móvil, sin instalar nada
+
+Escanea el QR o abre **[jlcmes.github.io/HojasTestBurbujas](https://jlcmes.github.io/HojasTestBurbujas/)** en el navegador del móvil y corrige con la cámara.
+
+<p align="center"><a href="https://jlcmes.github.io/HojasTestBurbujas/"><img src="tutorial/qr_version_web.png" alt="QR de la versión web" width="200"></a></p>
+
+</td>
+<td width="50%" valign="top">
+
+### 💻 En el ordenador
+
+**Windows:** descarga el instalador de [Releases](https://github.com/jlcmes/HojasTestBurbujas/releases), haz doble clic en `Instalar_Windows.bat` y arrastra los escaneos.
+
+**LliureX / Linux / Mac:** ver [uso avanzado](TUTORIAL.md#parte-2--uso-avanzado-en-el-ordenador).
+
+</td>
+</tr>
+</table>
+
+📘 **¿Primera vez?** Sigue el [tutorial con un ejemplo completo paso a paso desde el móvil](TUTORIAL.md) (también en [PDF](Tutorial_corrector_OMR.pdf)).
 
 ## Versión web para el móvil (nuevo en v1.4, beta)
 

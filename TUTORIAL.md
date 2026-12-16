@@ -1,119 +1,94 @@
 # Tutorial: corregir un examen tipo test con las hojas de burbujas
 
-Guía paso a paso para el profesorado. En unos 10 minutos tendrás el Excel con las notas de todo el grupo, sin pasar nada por internet.
+Guía para el profesorado, en dos partes:
 
-**Qué necesitas**
+- **[Parte 1 · Uso rápido con el móvil](#parte-1--uso-rápido-con-el-móvil-sin-instalar-nada)**: sin instalar nada. Un ejemplo completo, paso a paso, de imprimir las hojas a descargar el Excel.
+- **[Parte 2 · Uso avanzado en el ordenador](#parte-2--uso-avanzado-en-el-ordenador)**: instalar el corrector en Windows o en LliureX/Linux para corregir lotes escaneados en PDF.
 
-- Un ordenador con **Windows** (para LliureX, Linux o Mac, ver el final).
-- Las hojas del repositorio: una **sin numerar** para la clave y un **pack numerado** para el alumnado.
-- Un escáner o el móvil (una app de escaneo a PDF va muy bien).
+En ningún caso se envía nada a internet ni a ninguna IA: todo se procesa en tu móvil o en tu ordenador.
 
----
-
-## Paso 0 · Instala el corrector (solo la primera vez)
-
-No hace falta saber nada de informática ni ser administrador del equipo.
-
-1. Descarga **`CorrectorHojaBurbujas_v1.4_Windows.zip`** desde la página de [Releases del repositorio](https://github.com/jlcmes/HojasTestBurbujas/releases).
-2. Haz clic derecho sobre el ZIP → **Extraer todo…** → **Extraer**. Es importante descomprimirlo: si lo abres sin extraer, no funciona.
-3. En la carpeta extraída, haz doble clic en **`Instalar_Windows.bat`**.
-   - Si aparece un aviso azul *«Windows protegió su PC»*, pulsa **Más información** y luego **Ejecutar de todas formas**.
-4. Se abre una ventana que lo hace todo sola: instala Python si no lo tienes, descarga los componentes y crea el acceso directo. Tarda unos minutos la primera vez. **No la cierres** hasta que ponga *Instalación terminada*.
-
-![Instalador](tutorial/00_instalador.png)
-
-Al terminar tendrás en el Escritorio (y en el menú Inicio) el acceso directo **Corrector Hoja de Burbujas**:
-
-![Acceso directo en el Escritorio](tutorial/04_acceso_directo.png)
-
-> - Necesita internet solo durante la instalación. Después funciona sin conexión.
-> - **Actualizar:** ejecuta el `Instalar_Windows.bat` de la versión nueva; reemplaza el programa y conserva lo demás.
-> - **Quitarlo:** menú Inicio → **Desinstalar Corrector Hoja de Burbujas**.
+<p align="center"><img src="tutorial/qr_version_web.png" alt="QR de la versión web" width="220"><br>
+<b>Versión web:</b> <a href="https://jlcmes.github.io/HojasTestBurbujas/">jlcmes.github.io/HojasTestBurbujas</a></p>
 
 ---
 
-## ¿Sin ordenador? Corrige con el móvil
+# Parte 1 · Uso rápido con el móvil (sin instalar nada)
 
-También puedes corregir con el móvil, **sin instalar nada**: abre **[jlcmes.github.io/HojasTestBurbujas](https://jlcmes.github.io/HojasTestBurbujas/)** en Chrome (Android) o Safari (iPhone). Fotografía la clave y ve pasando los exámenes con el **escáner continuo**: cada hoja se lee sola y ves la nota al momento. Al final descargas o compartes el mismo Excel. Las fotos no salen del móvil.
+**Ejemplo:** un examen de **20 preguntas**, con un solo modelo, para un grupo de 4 alumnos. Con más alumnos o más preguntas se hace exactamente igual.
 
-Los pasos 1 a 3 (imprimir, rellenar la clave y hacer el examen) son iguales.
-
----
+**Qué necesitas:** el móvil (Chrome en Android o Safari en iPhone) y una impresora.
 
 ## Paso 1 · Imprime las hojas
 
-Las hojas están en la carpeta **Hojas para imprimir** del ZIP del corrector (y en el repositorio).
+Hay **dos tipos de hoja** y es importante no confundirlas:
 
-| Para quién | Qué hoja | Cuántas |
-|---|---|---|
-| Tú (la clave) | Hoja **sin numerar** (`Hoja_respuestas_80.pdf` o su variante) | 1 por modelo |
-| Alumnado | Pack **numerado** (`Hojas_numeradas_…_001-030.pdf`) | alumnos + 2 o 3 de reserva |
+![Hoja sin número para la clave y hoja numerada para los alumnos](tutorial/hojas_clave_vs_alumnos.png)
 
-Ejemplo: para un grupo de 23 alumnos, imprime las hojas **1 a 26**. Si alguien se equivoca, le das otra hoja; las que sobren no afectan a nada.
+| Para quién | Qué archivo | Cómo se reconoce | Cuántas |
+|---|---|---|---|
+| **Tú: la clave** | `Hoja_respuestas_80.pdf` | Recuadro de número **vacío** y **sin QR** abajo | 1 (una por modelo si hay varios) |
+| **Los alumnos** | `Hojas_numeradas_ABCD_001-030.pdf` | Cada hoja con su **número** y su **QR** | una por alumno + 2 o 3 de reserva |
 
-> Usa siempre la misma variante para la clave y para el alumnado: **4 opciones (A–D)** o **5 opciones (A–E)**. El idioma da igual.
+En el ejemplo, para 4 alumnos imprimimos 1 hoja sin número y las hojas numeradas **1 a 6**. Si alguien se equivoca, le das otra; las que sobren no afectan a nada.
 
-Así es una hoja numerada; el número y el QR identifican la hoja, no al alumno:
-
-![Hoja de respuestas numerada](tutorial/01_hoja_alumno.png)
+> Las hojas están en el [repositorio](https://github.com/jlcmes/HojasTestBurbujas) y en la sección [Releases](https://github.com/jlcmes/HojasTestBurbujas/releases). Hay versiones en castellano y en valenciano, con 4 (A–D) o 5 (A–E) opciones. La clave y las de los alumnos tienen que tener **el mismo número de opciones**; el idioma da igual.
 
 ## Paso 2 · Rellena la clave
 
-Rellena la hoja sin numerar con las respuestas correctas: es la hoja que sacaría un **10**.
+En la **hoja sin número**, rellena las respuestas correctas de tus 20 preguntas: es la hoja que sacaría un **10** (escribir el 10 en NOTA es opcional).
 
-- **Un solo examen:** no marques nada en MODELO.
-- **Varios modelos:** rellena una clave por modelo y marca su burbuja de **MODELO** (A, B, C o D).
-- Las preguntas que dejes en blanco en la clave **no cuentan** para la nota. Si un examen tiene 40 preguntas, rellena solo esas 40.
+![Clave rellenada: hoja sin número, preguntas 1 a 20](tutorial/ej_clave.png)
+
+- Las preguntas que dejes en blanco **no cuentan**: aquí, solo cuentan las 20 primeras.
+- Con un solo modelo, **no marques nada en MODELO**.
 - Si una pregunta tiene varias respuestas correctas, márcalas todas.
-
-![Hoja clave del modelo A](tutorial/02_clave.png)
 
 ## Paso 3 · El examen
 
-Reparte las hojas numeradas. Cada alumno/a:
+Reparte las hojas numeradas. Cada alumno/a escribe su nombre (o solo el NIA, si quieres corregir de forma anónima) y rellena sus respuestas. Para cambiar una respuesta, tacha la marcada con una **X grande** y rellena la nueva.
 
-- marca su **MODELO** si hay varios,
-- escribe y rellena su **NIA** si se lo pides,
-- rellena las burbujas de sus respuestas. Para cambiar una respuesta, tacha la marcada con una **X grande** y rellena la nueva.
+![Hoja de la alumna nº 1 rellenada](tutorial/ej_alumno.png)
 
-![Hoja de un alumno: hoja nº 7, modelo B](tutorial/03_alumno.png)
+> Si vas a corregir de forma anónima, apunta qué número de hoja recibe cada alumno/a.
 
-> Si quieres corregir de forma anónima, apunta qué número de hoja recibe cada alumno/a (o pide el NIA) y deja en blanco los datos personales.
+## Paso 4 · Abre la versión web en el móvil
 
-## Paso 4 · Escanea
+Escanea el QR o abre **[jlcmes.github.io/HojasTestBurbujas](https://jlcmes.github.io/HojasTestBurbujas/)**. No hay que instalar nada. La primera vez tarda unos segundos en preparar el lector (descarga unos 16 MB); cuando desaparece el aviso amarillo, ya está lista.
 
-Tienes dos formas, elige la que te resulte más cómoda:
+<p align="center"><img src="tutorial/web_01_inicio.png" alt="Pantalla inicial de la versión web" width="320"></p>
 
-- **Por separado:** la clave (o una por modelo) en un archivo y los exámenes en otro. Foto o PDF, varios PDF o fotos sueltas; todo vale.
-- **Todo de golpe:** mete la clave entre los exámenes y escanéalo todo en un único PDF. El corrector reconoce la clave porque es la única hoja **sin número**. Puede ir en cualquier página.
+> **Opcional:** en el menú del navegador, **Instalar aplicación** o **Añadir a pantalla de inicio**. Así la tendrás como una app y funcionará sin conexión.
 
-Consejos: hoja plana, buena luz y que se vean **las cuatro esquinas** con sus marcas negras.
+## Paso 5 · Escanea la clave
 
-## Paso 5 · Abre el corrector
+Pulsa **🎥 Escáner continuo** y permite el uso de la cámara. Pon la **clave** sobre la mesa y encuádrala con sus **cuatro esquinas negras** dentro de la pantalla. Cuando las ve, el recuadro se pone verde, pita y la lee sola:
 
-Haz **doble clic** en **Corrector Hoja de Burbujas** en el Escritorio. Se abre solo el navegador con el corrector. Funciona sin internet: la página la sirve tu propio ordenador y no se envía nada fuera. Arriba eliges cómo has escaneado: **por separado** (pasos 6 y 7) o **todo junto** (ver [Opción rápida](#opción-rápida-todo-junto-en-un-escaneo)).
+<p align="center"><img src="tutorial/web_02_escaner_clave.png" alt="El escáner ha leído la clave" width="320"></p>
 
-![Pantalla inicial del corrector](tutorial/05_inicio.png)
+La app sabe que es la clave porque es una hoja **sin número**.
 
-## Paso 6 · Arrastra la clave o las claves
+## Paso 6 · Pasa los exámenes
 
-Arrastra el archivo de la clave desde la carpeta hasta el recuadro **1. Hoja(s) clave** (o haz clic en el recuadro para buscarlo).
+Retira la clave y ve poniendo los exámenes uno a uno. Con cada hoja suena un pitido y aparece **su número y su nota**:
 
-![Arrastrando la clave](tutorial/06_arrastrar_clave.png)
+<p align="center"><img src="tutorial/web_03_escaner_hoja.png" alt="El escáner ha leído la hoja 1: nota 9" width="320"></p>
 
-El corrector lee cada clave y te muestra el **modelo** que tiene marcado, cuántas **preguntas** tiene y si es de 4 o 5 **opciones**. Si el modelo no es el correcto, cámbialo en el desplegable.
+Cuando acabes, pulsa **Terminar**. Si pasas una hoja dos veces, se queda la última lectura.
 
-![Claves cargadas: modelo A y modelo B](tutorial/07_claves_cargadas.png)
+> **¿Prefieres fotos?** En lugar del escáner continuo puedes usar **📷 Hacer foto** (una hoja cada vez) o **📁 Fotos o PDF** (fotos que ya tengas o un PDF escaneado). El resultado es el mismo.
 
-## Paso 7 · Arrastra los exámenes
+## Paso 7 · Mira los resultados
 
-Arrastra al recuadro **2. Exámenes de los alumnos** todos los archivos escaneados a la vez (PDF con muchas páginas, fotos sueltas o una mezcla).
+Arriba aparece la clave leída (aquí, 20 preguntas y examen único) y debajo la nota de cada hoja, con la media, los aprobados y los suspensos:
 
-![Exámenes cargados](tutorial/08_examenes_cargados.png)
+<p align="center"><img src="tutorial/web_04_clave.png" alt="Clave leída: 20 preguntas" width="380"></p>
+<p align="center"><img src="tutorial/web_05_resultados.png" alt="Notas de las 4 hojas" width="380"></p>
 
-## Paso 8 · Corrige
+## Paso 8 · Elige la penalización
 
-Elige cuánto resta cada fallo:
+Elige cuánto resta cada fallo. Las notas **se recalculan al momento**; aquí, con **un tercio**, la hoja 1 pasa de 9 a 8,67:
+
+<p align="center"><img src="tutorial/web_06_penalizacion.png" alt="Opciones de penalización" width="380"></p>
 
 | Opción | Qué significa |
 |---|---|
@@ -122,90 +97,131 @@ Elige cuánto resta cada fallo:
 | **Medio** | cada fallo resta medio acierto |
 | **Un tercio** | lo habitual con 4 opciones (A–D) |
 | **Un cuarto** | lo habitual con 5 opciones (A–E) |
-| **Otro…** | escribe tú el valor, por ejemplo `0,2` o `1/5` |
+| **Otro…** | escribe tú cuánto resta, en positivo: `0,2` o `1/5` |
 
-Pulsa **Corregir**. En unos segundos aparece la tabla con la nota de cada hoja y, encima, la penalización aplicada:
+## Paso 9 · Revisa una hoja
 
-![Resultados de la corrección](tutorial/09_resultados.png)
+Toca una hoja de la lista para verla con las marcas en colores: **verde** bien, **rojo** mal, **amarillo** la correcta que no marcó, **gris** tachada y **naranja** dudosa. Los datos personales salen tapados.
 
-Pulsa **Descargar Excel** para guardar los resultados. **Imágenes de revisión** descarga un .zip con cada hoja corregida.
+<p align="center"><img src="tutorial/web_07_revision.png" alt="Revisión de la hoja 3" width="320"></p>
 
-## Paso 9 · El Excel
+Si una hoja aparece con **⚠ revisar** (tachaduras, marcas flojas, modelo sin marcar…), compruébala aquí antes de dar la nota por buena.
 
-![Excel de resultados](tutorial/10_excel.png)
+## Paso 10 · Descarga el Excel
+
+Abajo tienes **⬇ Excel** para descargarlo y **Compartir** para enviarlo por correo, Drive, etc.
+
+<p align="center"><img src="tutorial/web_08_barra.png" alt="Botones Excel, Compartir y Nueva" width="320"></p>
+
+![Excel de resultados del ejemplo](tutorial/web_09_excel.png)
 
 - Una fila por hoja, ordenada por **nº de hoja**.
 - La columna **Alumno/a** está vacía para que pegues tu lista (nº de hoja → alumno).
 - Cada pregunta está coloreada: **verde** bien, **rojo** mal, **gris** en blanco, **amarillo** revisar.
-- La columna **Revisar** avisa de tachaduras, marcas dudosas, modelos sin marcar o hojas que no se han podido leer.
-- Las pestañas **Claves** y **Leyenda** recogen las soluciones de cada modelo y cómo se calcula la nota.
+- Las pestañas **Claves** y **Leyenda** recogen la clave y cómo se calcula la nota.
 
-## Paso 10 · Revisa lo marcado en amarillo
+Para corregir otro grupo, pulsa **Nueva**. Si cierras el navegador a medias, la corrección se recupera al volver a abrir la página.
 
-Antes de dar las notas por buenas, mira las filas con avisos. En el .zip de revisión cada hoja aparece enderezada, con los datos personales tapados y las marcas coloreadas:
+## Si hay varios modelos de examen
 
-- **verde:** marcada y correcta
-- **rojo:** marcada e incorrecta
-- **amarillo:** la correcta, que el alumno no marcó
-- **tachada con X:** anulada (no cuenta)
-
-![Imagen de revisión de la hoja 5](tutorial/11_revision.png)
-
-Cuando termines, cierra la pestaña del navegador: el corrector se cierra solo al cabo de un par de minutos. También puedes pulsar **Cerrar el corrector** al final de la página.
+1. Rellena **una clave por modelo** (en hojas sin número) y marca en cada una su burbuja de **MODELO** (A, B, C o D).
+2. Los alumnos marcan en su hoja el **MODELO** de su examen.
+3. Escanea primero todas las claves y después los exámenes. Cada examen se corrige con la clave de su modelo.
 
 ---
 
-## Opción rápida: todo junto en un escaneo
+# Parte 2 · Uso avanzado en el ordenador
 
-Si has escaneado la clave mezclada con los exámenes:
+Útil si escaneas los exámenes en lote con la fotocopiadora (un PDF con todas las hojas) o prefieres trabajar en el ordenador. Funciona igual que la versión web y genera el mismo Excel.
 
-1. En **¿Cómo has escaneado?**, pulsa **Todo junto en el mismo escaneo**.
-2. Arrastra el PDF (o los PDF y fotos) al recuadro.
-3. Elige la penalización y pulsa **Corregir**.
+## Instalar en Windows
 
-![Modo todo junto](tutorial/12_todo_junto.png)
+No hace falta saber de informática ni ser administrador del equipo.
 
-El corrector separa solo las claves (las hojas sin número), lee su modelo y te muestra en qué página las ha encontrado:
+1. Descarga **`CorrectorHojaBurbujas_v1.4_Windows.zip`** desde [Releases](https://github.com/jlcmes/HojasTestBurbujas/releases).
+2. Clic derecho sobre el ZIP → **Extraer todo…** → **Extraer**. Es importante descomprimirlo: si lo abres sin extraer, no funciona.
+3. En la carpeta extraída, doble clic en **`Instalar_Windows.bat`**.
+   - Si aparece *«Windows protegió su PC»*, pulsa **Más información** y luego **Ejecutar de todas formas**.
+4. La ventana lo hace todo sola: instala Python si no lo tienes, descarga los componentes y crea el acceso directo. **No la cierres** hasta que ponga *Instalación terminada*.
 
-![Claves encontradas dentro del escaneo](tutorial/13_todo_junto_resultados.png)
+![Instalador](tutorial/00_instalador.png)
 
-> Para que funcione, la clave tiene que ir en una hoja **sin número** y los exámenes en hojas **numeradas**. Si una hoja numerada tiene el QR manchado, no se confunde con una clave: se corrige igual y aparece con el aviso *QR no leído*.
+Al terminar tendrás en el Escritorio y en el menú Inicio el acceso directo **Corrector Hoja de Burbujas**:
 
----
+![Acceso directo en el Escritorio](tutorial/04_acceso_directo.png)
 
-## Problemas frecuentes
+> - Necesita internet solo durante la instalación.
+> - **Actualizar:** ejecuta el `Instalar_Windows.bat` de la versión nueva.
+> - **Quitarlo:** menú Inicio → **Desinstalar Corrector Hoja de Burbujas**.
 
-| Aviso | Qué hacer |
-|---|---|
-| *no se encuentran las marcas de las esquinas* | Repite la foto o el escaneo con las cuatro esquinas visibles. |
-| *modelo sin marcar* | El alumno no marcó el modelo: márcalo tú en la hoja y vuelve a escanearla, o corrígela a mano. |
-| *no hay clave del modelo X* | Falta arrastrar la clave de ese modelo. |
-| *No encuentro ninguna hoja sin número* | En el modo «todo junto», la clave debe ir en una hoja sin numerar. |
-| *Hay dos claves del modelo X* | Dos claves tienen el mismo MODELO marcado: revisa las burbujas de MODELO. |
-| *ver preguntas …* | Tachaduras o marcas flojas: compruébalas en la imagen de revisión. |
-| Nº de hoja vacío | El QR no se ha leído (o es una hoja sin numerar); la nota sí se calcula. |
+## Instalar en LliureX, Linux o Mac
 
-## Problemas con la instalación
-
-| Qué pasa | Qué hacer |
-|---|---|
-| *Windows protegió su PC* | **Más información → Ejecutar de todas formas**. |
-| *Falta el archivo…* | No has descomprimido el ZIP: clic derecho → **Extraer todo** y ejecuta el instalador desde la carpeta extraída. |
-| *No se han podido descargar los componentes* | La red del centro puede bloquear las descargas. Prueba en otra red (casa, datos del móvil) o pide ayuda al coordinador TIC. |
-| No se abre el navegador al usar el acceso directo | Espera unos segundos y vuelve a hacer doble clic. Si sigue sin abrirse, ejecuta otra vez `Instalar_Windows.bat`. |
-
-El instalador guarda un registro en `%TEMP%\CorrectorHojaBurbujas_instalacion.log`, útil si necesitas ayuda.
-
-## LliureX, Linux y Mac
-
-1. Instala Python 3 (en LliureX ya viene) y los componentes, desde una terminal en la carpeta del repositorio:
+1. Descarga el repositorio (**Code → Download ZIP**) y descomprímelo.
+2. En una terminal, dentro de esa carpeta:
 
 ```bash
 pip install -r requirements.txt
 ```
 
-En LliureX puede que tengas que usar `pip3` en lugar de `pip`.
+En LliureX puede que tengas que usar `pip3`.
 
-2. Abre el corrector con doble clic en `corregir.sh` (o `python3 corrector_omr.py`). A partir de ahí, todo es igual que en Windows.
+3. Abre el corrector con doble clic en `corregir.sh` o con `python3 corrector_omr.py`.
 
-Si prefieres la terminal, `python3 corrector_omr.py --consola` te pide que arrastres los archivos a la ventana.
+## Usar el corrector del ordenador
+
+Se abre en el navegador (sin internet: la página la sirve tu propio ordenador). Arriba eliges cómo has escaneado:
+
+![Pantalla inicial del corrector de escritorio](tutorial/05_inicio.png)
+
+**Clave y exámenes por separado**
+
+1. Arrastra la clave (o una por modelo) al recuadro **1. Hoja(s) clave**. Se muestra el modelo detectado; puedes cambiarlo.
+
+![Arrastrando la clave](tutorial/06_arrastrar_clave.png)
+![Claves cargadas: modelo A y modelo B](tutorial/07_claves_cargadas.png)
+
+2. Arrastra al recuadro **2. Exámenes de los alumnos** todos los escaneos a la vez (PDF de muchas páginas, fotos o una mezcla).
+
+![Exámenes cargados](tutorial/08_examenes_cargados.png)
+
+3. Elige la penalización y pulsa **Corregir**. Después, **Descargar Excel** y, si quieres, **Imágenes de revisión** (.zip con cada hoja corregida).
+
+![Resultados de la corrección](tutorial/09_resultados.png)
+![Excel de resultados](tutorial/10_excel.png)
+![Imagen de revisión](tutorial/11_revision.png)
+
+**Todo junto en el mismo escaneo**
+
+Mete la clave entre los exámenes y escanéalo todo en un único PDF. Pulsa **Todo junto en el mismo escaneo**, arrastra el PDF y corrige. El corrector separa solo las claves (las hojas sin número) y te dice en qué página las ha encontrado.
+
+![Modo todo junto](tutorial/12_todo_junto.png)
+![Claves encontradas dentro del escaneo](tutorial/13_todo_junto_resultados.png)
+
+Cuando termines, cierra la pestaña: el corrector se cierra solo al cabo de un par de minutos.
+
+**Desde la terminal**
+
+```bash
+python3 corrector_omr.py --consola                       # te pide que arrastres los archivos
+python3 corrector_omr.py --claves clave.jpg --alumnos escaneos/ -o notas.xlsx --penalizacion 1/3
+python3 corrector_omr.py --todo escaneo_completo.pdf -o notas.xlsx
+```
+
+---
+
+# Problemas frecuentes
+
+| Qué pasa | Qué hacer |
+|---|---|
+| El escáner no detecta la hoja | Que se vean **las cuatro esquinas negras** dentro de la pantalla, con buena luz y la hoja plana. Aléjate un poco. |
+| *no se encuentran las marcas de las esquinas* | Repite la foto o el escaneo con las cuatro esquinas visibles. |
+| Un examen aparece como clave | Se ha usado una hoja sin número para un alumno. En la revisión, pulsa **Es un examen**. |
+| *modelo sin marcar* | El alumno no marcó el modelo: márcalo tú en su hoja y vuelve a escanearla. |
+| *no hay clave del modelo X* / *Hay dos claves del modelo X* | Falta la clave de ese modelo, o dos claves tienen el mismo MODELO marcado. |
+| *ver preguntas …* | Tachaduras o marcas flojas: compruébalas en la revisión. |
+| Nº de hoja vacío | El QR no se ha leído; la nota sí se calcula. |
+| *Windows protegió su PC* | **Más información → Ejecutar de todas formas**. |
+| *Falta el archivo…* (instalador) | No has descomprimido el ZIP: clic derecho → **Extraer todo**. |
+| *No se han podido descargar los componentes* | La red del centro puede bloquear las descargas. Prueba en otra red o usa la versión web. |
+
+El instalador de Windows guarda un registro en `%TEMP%\CorrectorHojaBurbujas_instalacion.log`, útil si necesitas ayuda.
