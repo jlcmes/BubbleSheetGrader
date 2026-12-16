@@ -297,7 +297,8 @@
   ];
 
   function parsePenalty(text) {
-    const t = String(text == null ? '' : text).trim().toLowerCase().replace(',', '.');
+    // se acepta con o sin signo: «0,25» y «-0,25» significan lo mismo (cada fallo resta 0,25 aciertos)
+    const t = String(text == null ? '' : text).trim().toLowerCase().replace(',', '.').replace(/^[-−–]\s*/, '');
     const words = { '': 0, 'nada': 0, 'no': 0, '0': 0, 'una': 1, 'uno': 1, 'media': 0.5, 'medio': 0.5,
       'un tercio': 1 / 3, 'tercio': 1 / 3, 'un cuarto': 0.25, 'cuarto': 0.25 };
     if (t in words) return words[t];

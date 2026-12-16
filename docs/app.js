@@ -232,7 +232,7 @@ document.addEventListener('click', e => {
 // ------------------------------------------------------------------ penalización
 function readPenalty() {
   const v = document.querySelector('input[name=p]:checked').value;
-  $('#pother').hidden = v !== 'otro';
+  $('#potherBox').hidden = v !== 'otro';
   try {
     S.penalty = OMR.parsePenalty(v === 'otro' ? ($('#pother').value || '0') : v);
     S.penCode = v === 'otro' ? 'otro:' + $('#pother').value : v;
@@ -246,7 +246,7 @@ function restorePenalty() {
   const code = S.penCode || '0';
   const v = code.startsWith('otro:') ? 'otro' : code;
   const r = document.querySelector(`input[name=p][value="${v}"]`); if (r) r.checked = true;
-  if (v === 'otro') { $('#pother').value = code.slice(5); $('#pother').hidden = false; }
+  if (v === 'otro') { $('#pother').value = code.slice(5); $('#potherBox').hidden = false; }
 }
 
 // ------------------------------------------------------------------ revisión

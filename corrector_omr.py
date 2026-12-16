@@ -346,7 +346,7 @@ PENALTIES = [("nada", 0.0, "No resta"), ("1", 1.0, "1 fallo resta 1 acierto"),
 
 def parse_penalty(text):
     """Admite 0, 0,25, 1/3, 'nada', 'un tercio'..."""
-    t = str(text).strip().lower().replace(",", ".")
+    t = str(text).strip().lower().replace(",", ".").lstrip("-−– ")   # con o sin signo significa lo mismo
     words = {"": 0.0, "nada": 0.0, "no": 0.0, "0": 0.0, "una": 1.0, "uno": 1.0, "media": 0.5, "medio": 0.5,
              "un tercio": 1 / 3, "tercio": 1 / 3, "un cuarto": 0.25, "cuarto": 0.25}
     if t in words:
@@ -634,7 +634,7 @@ button.sec{background:#e9e9e6;color:#111}button:disabled{opacity:.4;cursor:defau
 .seg{display:inline-flex;border:1px solid #111;border-radius:9px;overflow:hidden}
 .seg button{border-radius:0;background:#fff;color:#111;padding:8px 14px}.seg button.on{background:#111;color:#fff}
 .pills{display:flex;gap:6px;flex-wrap:wrap}.pills label{border:1px solid var(--line);border-radius:20px;padding:5px 12px;cursor:pointer;font-size:14px;user-select:none}
-.pills input{display:none}.pills label:has(input:checked){background:#111;color:#fff;border-color:#111}
+.pills label input{display:none}.pills label:has(input:checked){background:#111;color:#fff;border-color:#111}
 .bar{height:8px;background:#eee;border-radius:4px;overflow:hidden;flex:1;min-width:160px}.bar>i{display:block;height:100%;width:0;background:#111;transition:.2s}
 .nota{font-weight:700}.rev{color:var(--warn);font-size:13px}.info{font-size:13px;background:#f4f4f1;border-radius:8px;padding:8px 12px;margin-top:12px}
 [hidden]{display:none!important}
@@ -666,7 +666,7 @@ button.sec{background:#e9e9e6;color:#111}button:disabled{opacity:.4;cursor:defau
 <label><input type="radio" name="p" value="1/3">Un tercio</label>
 <label><input type="radio" name="p" value="1/4">Un cuarto</label>
 <label><input type="radio" name="p" value="otro">Otro…</label>
-<input id="pother" placeholder="p. ej. 0,2 o 1/5" style="width:150px" hidden>
+<span id="potherBox" hidden style="flex-basis:100%;margin-top:6px;font-size:14px">Cada fallo resta <input id="pother" placeholder="0,2 o 1/5" style="width:110px"> aciertos <span class="hint">(en positivo)</span></span>
 </div>
 <div class="row" style="margin-top:14px"><button id="go" disabled>Corregir</button><button class="sec" id="reset">Empezar de nuevo</button>
 <div class="bar"><i id="pb"></i></div><span id="st" class="hint" style="margin:0"></span></div>
@@ -695,7 +695,7 @@ function mode(j){junto=j;$('#m1').classList.toggle('on',!j);$('#m2').classList.t
  $('#ds').textContent=j?'Arrastra aquí el escaneo completo (clave + exámenes) o haz clic para elegirlo':'Arrastra aquí los exámenes o haz clic para elegirlos';draw()}
 $('#m1').onclick=()=>mode(false);$('#m2').onclick=()=>mode(true);
 function pen(){const v=document.querySelector('input[name=p]:checked').value;return v=='otro'?$('#pother').value:v}
-document.querySelectorAll('input[name=p]').forEach(r=>r.onchange=()=>{const o=r.value=='otro'&&r.checked;$('#pother').hidden=!o;if(o)$('#pother').focus()});
+document.querySelectorAll('input[name=p]').forEach(r=>r.onchange=()=>{const o=r.value=='otro'&&r.checked;$('#potherBox').hidden=!o;if(o)$('#pother').focus()});
 function draw(){const tb=$('#tk tbody');tb.innerHTML='';$('#tk').hidden=!keys.length;
  keys.forEach((k,i)=>{const tr=document.createElement('tr');
   const sel=`<select data-i="${i}">`+['','A','B','C','D'].map(m=>`<option value="${m}" ${k.modelo==m?'selected':''}>${m||'Único / sin modelo'}</option>`).join('')+'</select>';
