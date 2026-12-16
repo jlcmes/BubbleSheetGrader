@@ -1,14 +1,18 @@
 # Hojas de respuestas tipo test y corrector automático — v1.4
 
-Hojas de respuestas para exámenes tipo test de **80 preguntas**, listas para imprimir en **A4**, y un **corrector automático** que las lee a partir de **fotos de móvil o escaneos** y devuelve un **Excel** con las notas. Todo funciona en tu ordenador: no se envía nada a internet ni a ninguna IA.
+Hojas de respuestas para exámenes tipo test de **80 preguntas**, listas para imprimir en **A4**, y un **corrector automático** que las lee a partir de **fotos de móvil o escaneos** y devuelve un **Excel** con las notas. Todo se procesa en tu dispositivo: no se envía nada a internet ni a ninguna IA.
 
 Hay versiones en **castellano** y **valenciano**, con **4 (A–D)** o **5 (A–E)** opciones por pregunta.
+
+| 📱 **Desde el móvil, sin instalar nada** | 💻 **En el ordenador (Windows)** |
+|---|---|
+| Abre **[jlcmes.github.io/HojasTestBurbujas](https://jlcmes.github.io/HojasTestBurbujas/)** en el navegador del móvil y corrige con la cámara. | Descarga el instalador de [Releases](https://github.com/jlcmes/HojasTestBurbujas/releases) y arrastra los escaneos. |
 
 📘 **¿Primera vez?** Sigue el [tutorial paso a paso con capturas](TUTORIAL.md) (también en [PDF](Tutorial_corrector_OMR.pdf)).
 
 ## Versión web para el móvil (nuevo en v1.4, beta)
 
-👉 **https://jlcmes.github.io/HojasTestBurbujas/**
+👉 **[Abrir la versión web](https://jlcmes.github.io/HojasTestBurbujas/)** — no requiere instalación: basta con abrir el enlace en el navegador del móvil (Chrome en Android, Safari en iPhone).
 
 Corrige con la **cámara del móvil**, sin instalar nada y sin enviar las fotos a ningún sitio: todo se procesa en el propio teléfono.
 
