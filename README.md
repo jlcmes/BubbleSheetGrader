@@ -1,10 +1,25 @@
-# Hojas de respuestas tipo test y corrector automático — v1.2
+# Hojas de respuestas tipo test y corrector automático — v1.4
 
 Hojas de respuestas para exámenes tipo test de **80 preguntas**, listas para imprimir en **A4**, y un **corrector automático** que las lee a partir de **fotos de móvil o escaneos** y devuelve un **Excel** con las notas. Todo funciona en tu ordenador: no se envía nada a internet ni a ninguna IA.
 
 Hay versiones en **castellano** y **valenciano**, con **4 (A–D)** o **5 (A–E)** opciones por pregunta.
 
 📘 **¿Primera vez?** Sigue el [tutorial paso a paso con capturas](TUTORIAL.md) (también en [PDF](Tutorial_corrector_OMR.pdf)).
+
+## Versión web para el móvil (nuevo en v1.4, beta)
+
+👉 **https://jlcmes.github.io/HojasTestBurbujas/**
+
+Corrige con la **cámara del móvil**, sin instalar nada y sin enviar las fotos a ningún sitio: todo se procesa en el propio teléfono.
+
+- **Escáner continuo:** apunta a la clave y ve pasando los exámenes; cada vez que la cámara ve las cuatro esquinas, lee la hoja sola, pita y muestra la nota.
+- También admite **fotos sueltas y PDF** escaneados (y, en el ordenador, arrastrarlos a la página).
+- Las hojas **sin número** se toman como clave; los modelos A–D se detectan solos.
+- Penalización por fallo, revisión de cada hoja con las marcas coloreadas y **Excel** para descargar o compartir.
+- Se puede **instalar como app** (menú del navegador → *Instalar aplicación* / *Añadir a pantalla de inicio*) y después funciona **sin conexión**.
+- Funciona en Android y iPhone con un navegador actualizado. La primera vez descarga unos 16 MB.
+
+El código de la versión web está en la carpeta `docs/`.
 
 ## Instalación en Windows (recomendada)
 
@@ -93,6 +108,9 @@ python3 bubblesheet.py --help          # todas las opciones
 ```
 
 ## Historial de versiones
+
+**v1.4**
+- Versión web para el móvil (PWA) en `docs/`: corrección con la cámara, escáner continuo, fotos y PDF, Excel, instalable y sin conexión. Usa el mismo método de lectura que el corrector de escritorio (OpenCV), con resultados idénticos en las pruebas.
 
 **v1.2**
 - Instalador para Windows: instala Python si hace falta, los componentes y el acceso directo **Corrector Hoja de Burbujas**; incluye desinstalador.
