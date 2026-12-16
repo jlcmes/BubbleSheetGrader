@@ -1,5 +1,7 @@
 # Tutorial: corregir un examen tipo test con las hojas de burbujas
 
+*[Versió en valencià](TUTORIAL_va.md)*
+
 Guía para el profesorado, en dos partes:
 
 - **[Parte 1 · Uso rápido con el móvil](#parte-1--uso-rápido-con-el-móvil-sin-instalar-nada)**: sin instalar nada. Un ejemplo completo, paso a paso, de imprimir las hojas a descargar el Excel.

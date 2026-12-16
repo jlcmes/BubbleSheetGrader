@@ -29,6 +29,8 @@ Escanea el QR o abre **[jlcmes.github.io/HojasTestBurbujas](https://jlcmes.githu
 
 📘 **¿Primera vez?** Sigue el [tutorial con un ejemplo completo paso a paso desde el móvil](TUTORIAL.md) (también en [PDF](Tutorial_corrector_OMR.pdf)).
 
+📘 **Primera vegada?** Segueix el [tutorial en valencià](TUTORIAL_va.md) (també en [PDF](Tutorial_corrector_OMR_va.pdf)).
+
 ## Versión web para el móvil (nuevo en v1.4, beta)
 
 👉 **[Abrir la versión web](https://jlcmes.github.io/HojasTestBurbujas/)** — no requiere instalación: basta con abrir el enlace en el navegador del móvil (Chrome en Android, Safari en iPhone).
@@ -83,7 +85,9 @@ El programa queda en `%LOCALAPPDATA%\CorrectorHojaBurbujas`. Para actualizar, ba
 | `layout_omr_v1.1_4.json`, `layout_omr_v1.1_5.json` | Posición exacta de cada burbuja; los usa el corrector |
 | `Corregir.bat`, `corregir.sh` | Abren el corrector sin instalador (para quien ya tiene Python) |
 | `bubblesheet.py`, `variants.py`, `numbered.py` | Generadores de las hojas |
-| `TUTORIAL.md`, `Tutorial_corrector_OMR.pdf`, `tutorial/` | Tutorial para el profesorado con capturas |
+| `TUTORIAL.md`, `Tutorial_corrector_OMR.pdf` | Tutorial para el profesorado con capturas (castellano) |
+| `TUTORIAL_va.md`, `Tutorial_corrector_OMR_va.pdf` | Tutorial per al professorat (valencià) |
+| `tutorial/` | Imágenes de los tutoriales |
 | `ejemplo_resultados.xlsx` | Ejemplo del Excel que genera el corrector |
 
 ## La hoja
