@@ -5,20 +5,49 @@ const $ = s => document.querySelector(s);
 const STORE = 'omr-sesion-v1';
 
 // ------------------------------------------------------------------ estado
-const S = { sheets: [], penalty: 0, penCode: '0', nextId: 1 };
+const S = { sheets: [], penalty: 0, penCode: '0', nextId: 1, opts: { sobre: 10, paso: 0.01, varias: 'exactas', lista: [] } };
 const revImages = new Map();          // id -> {w,h,url(ObjectURL de la imagen de revisión)}
 let layouts = {};                     // nº de opciones -> layout (para dibujar la revisión)
 
 function save() {
   try {
-    localStorage.setItem(STORE, JSON.stringify({ v: 1, sheets: S.sheets, penCode: S.penCode, penalty: S.penalty, nextId: S.nextId }));
+    localStorage.setItem(STORE, JSON.stringify({ v: 1, sheets: S.sheets, penCode: S.penCode, penalty: S.penalty, nextId: S.nextId, opts: S.opts }));
   } catch (e) { /* almacenamiento lleno o no disponible: seguimos en memoria */ }
 }
 function load() {
   try {
     const d = JSON.parse(localStorage.getItem(STORE) || 'null');
-    if (d && d.v === 1) Object.assign(S, { sheets: d.sheets || [], penCode: d.penCode || '0', penalty: d.penalty || 0, nextId: d.nextId || 1 });
+    if (d && d.v === 1) Object.assign(S, { sheets: d.sheets || [], penCode: d.penCode || '0', penalty: d.penalty || 0, nextId: d.nextId || 1, opts: Object.assign(S.opts, d.opts || {}) });
   } catch (e) { /* sesión corrupta: empezamos de cero */ }
+}
+
+// ------------------------------------------------------------------ imágenes de revisión guardadas en el dispositivo (IndexedDB)
+const IDB = (() => {
+  let dbp = null;
+  const open = () => dbp || (dbp = new Promise((res, rej) => {
+    try {
+      const r = indexedDB.open('omr-imagenes', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('img');
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    } catch (e) { rej(e); }
+  }));
+  const run = (mode, fn) => open().then(db => new Promise((res, rej) => {
+    const tx = db.transaction('img', mode), st = tx.objectStore('img'); const q = fn(st);
+    tx.oncomplete = () => res(q && q.result); tx.onerror = () => rej(tx.error);
+  })).catch(() => null);
+  return {
+    put: (id, v) => run('readwrite', st => st.put(v, id)),
+    get: id => run('readonly', st => st.get(id)),
+    del: id => run('readwrite', st => st.delete(id)),
+    clear: () => run('readwrite', st => st.clear()),
+  };
+})();
+async function restoreImages() {
+  for (const s of S.sheets) {
+    if (revImages.has(s.id)) continue;
+    const v = await IDB.get(s.id);
+    if (v && v.blob) revImages.set(s.id, { w: v.w, h: v.h, scale: v.scale, blob: v.blob, url: URL.createObjectURL(v.blob) });
+  }
 }
 
 // ------------------------------------------------------------------ worker
@@ -147,6 +176,10 @@ function addSheet(label, res) {
   const id = S.nextId++;
   if (res.error) res.error = friendlyError(res.error);
   let role = res.error ? 'error' : (res.tiene_qr ? 'alumno' : 'clave');
+  if (role === 'clave' && res.nia) {          // una clave no lleva NIA: es un examen en una hoja sin número
+    role = 'alumno';
+    res.avisos = (res.avisos || []).concat('hoja sin número con NIA: se corrige como examen (pon el nº de hoja al revisarla)');
+  }
   if (res.revision) {
     const { w, h, data, scale } = res.revision;
     const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -154,7 +187,11 @@ function addSheet(label, res) {
     const im = ctx.createImageData(w, h);
     for (let i = 0, j = 0; i < data.length; i++, j += 4) { im.data[j] = im.data[j + 1] = im.data[j + 2] = data[i]; im.data[j + 3] = 255; }
     ctx.putImageData(im, 0, 0);
-    c.toBlob(b => { if (b) revImages.set(id, { w, h, scale, url: URL.createObjectURL(b) }); }, 'image/jpeg', 0.8);
+    c.toBlob(b => {
+      if (!b) return;
+      revImages.set(id, { w, h, scale, blob: b, url: URL.createObjectURL(b) });
+      if (S.sheets.some(x => x.id === id)) IDB.put(id, { w, h, scale, blob: b });     // sobrevive a recargar la página
+    }, 'image/jpeg', 0.8);
     delete res.revision;
   }
   // misma hoja fotografiada otra vez: se queda la última
@@ -179,11 +216,14 @@ function removeSheet(id, silent) {
   const idx = S.sheets.findIndex(s => s.id === id); if (idx < 0) return;
   const [gone] = S.sheets.splice(idx, 1);
   const r = revImages.get(id); revImages.delete(id);
+  IDB.del(id);
   if (silent) { if (r) URL.revokeObjectURL(r.url); return; }
   save(); render();
   // quitar por error no debe obligar a volver a fotografiar la hoja
   toastUndo(gone.role === 'clave' ? 'Clave quitada.' : gone.role === 'error' ? 'Aviso quitado.' : `Hoja ${gone.res.hoja != null ? gone.res.hoja : ''} quitada.`, () => {
-    S.sheets.splice(Math.min(idx, S.sheets.length), 0, gone); if (r) revImages.set(id, r); save(); render();
+    S.sheets.splice(Math.min(idx, S.sheets.length), 0, gone);
+    if (r) { revImages.set(id, r); if (r.blob) IDB.put(id, { w: r.w, h: r.h, scale: r.scale, blob: r.blob }); }
+    save(); render();
   });
 }
 
@@ -197,16 +237,26 @@ function computeKeys() {
   try { return { keys: OMR.buildKeys(ks), err: '' }; } catch (e) { return { keys: null, err: e.message }; }
 }
 
+function gradeOptions() { return { penalty: S.penalty, sobre: S.opts.sobre, paso: S.opts.paso, varias: S.opts.varias }; }
+// nombre de la lista de clase: línea 1 = primera hoja del pack (1, 31, 61…)
+function listOffset(nums) { return nums.length ? Math.floor((Math.min(...nums) - 1) / 30) * 30 : 0; }
+function nameFor(h, off) { const L = S.opts.lista || []; return h && h - off >= 1 && h - off <= L.length ? (L[h - off - 1] || '').trim() : ''; }
 function gradeAll() {
   const { keys, err } = computeKeys();
-  const rows = S.sheets.filter(s => s.role === 'alumno').map(s => {
-    const r = keys ? OMR.gradeSheet(s.res, keys, S.penalty)
+  const studs = S.sheets.filter(s => s.role === 'alumno');
+  if (keys) OMR.markModels(keys, studs.map(s => s.res));
+  const off = listOffset(studs.map(s => s.res.hoja).filter(h => h));
+  const rows = studs.map(s => {
+    const r = keys ? OMR.gradeSheet(s.res, keys, gradeOptions())
       : { hoja: s.res.hoja, modelo: s.res.modelo, nia: s.res.nia, codigo: s.res.codigo, nota: null, aciertos: null, fallos: null, blanco: null, revisar: [...(s.res.avisos || [])], detalle: {}, clave: null };
-    return Object.assign(r, { id: s.id, archivo: s.label, respuestas: s.res.respuestas, dudas: s.res.dudas || {}, manual: s.res.manual || {} });
+    if (s.res.modeloManual) r.revisar.push('modelo puesto a mano');
+    if (s.res.hojaManual) r.revisar.push('nº de hoja puesto a mano');
+    return Object.assign(r, { id: s.id, archivo: s.label, respuestas: s.res.respuestas, dudas: s.res.dudas || {}, manual: s.res.manual || {}, alumno: nameFor(r.hoja, off) });
   });
   rows.sort((a, b) => (a.hoja == null) - (b.hoja == null) || (a.hoja || 0) - (b.hoja || 0) || a.id - b.id);
-  return { keys, err, rows };
+  return { keys, err, rows, off };
 }
+const aprobado = n => n >= (S.opts.sobre || 10) / 2;
 
 // ------------------------------------------------------------------ pintar
 function render() {
@@ -227,11 +277,11 @@ function render() {
   // resultados
   $('#resCount').textContent = rows.length ? ` (${rows.length})` : '';
   $('#results').innerHTML = rows.length ? rows.map(r => {
-    const cls = r.nota == null ? '' : (r.nota >= 5 ? 'apr' : 'sus');
+    const cls = r.nota == null ? '' : (aprobado(r.nota) ? 'apr' : 'sus');
     const sub = r.nota == null ? (keys ? 'sin clave para este modelo: añade la clave de ese modelo' : err ? 'sin nota: revisa el aviso rojo de la clave' : 'sin nota: falta la clave (la hoja sin número)')
       : `${r.aciertos} bien · ${r.fallos} mal · ${r.blanco} en blanco`;
     return `<div class="row" data-open="${r.id}" tabindex="0" role="button" aria-label="Revisar hoja ${r.hoja != null ? r.hoja : 'sin número'}, nota ${fmt(r.nota)}"><div class="num">${r.hoja != null ? r.hoja : '?'}</div><div class="main">
-      <div class="t">${r.modelo ? '<span class="badge">Modelo ' + esc(r.modelo) + '</span>' : ''}${r.nia ? '<span class="badge">NIA ' + esc(r.nia) + '</span>' : ''}</div>
+      ${r.alumno ? '<div class="who">' + esc(r.alumno) + '</div>' : ''}<div class="t">${r.modelo ? '<span class="badge">Modelo ' + esc(r.modelo) + '</span>' : ''}${r.nia ? '<span class="badge">NIA ' + esc(r.nia) + '</span>' : ''}</div>
       <div class="s">${sub}</div>${r.revisar.length ? `<div class="warn">⚠ ${esc(r.revisar.join('; '))}</div>` : ''}</div>
       <div class="nota ${cls}">${fmt(r.nota)}</div></div>`;
   }).join('') : '<div class="empty">Cuando añadas exámenes, aquí aparecerán las notas. Toca una hoja para revisarla.</div>';
@@ -243,7 +293,7 @@ function render() {
   $('#stats').hidden = !notas.length;
   if (notas.length) {
     const media = notas.reduce((a, b) => a + b, 0) / notas.length;
-    const apr = notas.filter(n => n >= 5).length;
+    const apr = notas.filter(aprobado).length;
     $('#stats').innerHTML = `<div><b>${notas.length}</b>corregidos</div><div><b>${fmt(media)}</b>media</div><div><b>${apr}</b>aprobados</div><div><b>${notas.length - apr}</b>suspensos</div>`;
   }
   $('#btnExcel').disabled = $('#btnShare').disabled = !rows.length;
@@ -285,20 +335,43 @@ function restorePenalty() {
   if (v === 'otro') { $('#pother').value = code.slice(5); $('#potherBox').hidden = false; }
 }
 
+// ------------------------------------------------------------------ más opciones de nota
+function readOpts() {
+  const sob = parseFloat(String($('#osobre').value).replace(',', '.'));
+  $('#osobre').style.borderColor = sob > 0 ? '' : '#c0392b';
+  if (sob > 0) S.opts.sobre = sob;
+  S.opts.paso = +$('#opaso').value || 0.01;
+  S.opts.varias = $('#ovarias').value;
+  S.opts.lista = $('#olista').value.split(/\r?\n/).map(x => x.replace(/\t.*$/, '').trim());
+  while (S.opts.lista.length && !S.opts.lista[S.opts.lista.length - 1]) S.opts.lista.pop();
+  save(); render();
+}
+function restoreOpts() {
+  $('#osobre').value = String(S.opts.sobre).replace('.', ',');
+  $('#opaso').value = String(S.opts.paso);
+  $('#ovarias').value = S.opts.varias;
+  $('#olista').value = (S.opts.lista || []).join('\n');
+  if (S.opts.sobre !== 10 || S.opts.paso !== 0.01 || S.opts.varias !== 'exactas' || (S.opts.lista || []).length) $('#mas').open = true;
+}
+['#osobre', '#olista'].forEach(q => $(q).addEventListener('input', readOpts));
+['#opaso', '#ovarias'].forEach(q => $(q).addEventListener('change', readOpts));
+
 // ------------------------------------------------------------------ revisión
 let revId = null;
+const fixExtra = new Set();     // preguntas que el profesor ha pedido corregir en la hoja abierta
 function openReview(id) {
   const s = S.sheets.find(x => x.id === id); if (!s) return;
-  revId = id;
   const { keys, rows } = gradeAll();
   const row = rows.find(r => r.id === id);
   const key = s.role === 'alumno' ? (row && row.clave) : null;
+  if (revId !== id) fixExtra.clear();
   $('#revTitle').textContent = s.role === 'clave' ? 'Clave' : `Hoja ${s.res.hoja != null ? s.res.hoja : '(sin número)'}`;
   $('#revRole').textContent = s.role === 'clave' ? 'Es un examen' : 'Usar como clave';
   $('#revInfo').innerHTML = s.role === 'clave' ? `<p class="hint">${esc(s.label)}</p>` :
-    `<p><b style="font-size:22px">${fmt(row && row.nota)}</b> ${row && row.nota != null ? `· ${row.aciertos} bien, ${row.fallos} mal, ${row.blanco} en blanco` : ''}</p>
+    `${row && row.alumno ? `<p class="who" style="font-size:15px;margin:0">${esc(row.alumno)}</p>` : ''}<p><b style="font-size:22px">${fmt(row && row.nota)}</b> ${row && row.nota != null ? `· ${row.aciertos} bien, ${row.fallos} mal, ${row.blanco} en blanco` : ''}</p>
      <p class="hint">${esc(s.label)}${row && row.revisar.length ? '<br><span class="warn">⚠ ' + esc(row.revisar.join('; ')) + '</span>' : ''}</p>`;
-  renderFix(s);
+  revId = id;
+  renderFix(s); renderEdit(s);
   const img = revImages.get(id);
   const cv = $('#revCanvas');
   $('#revNoImg').hidden = !!img; cv.hidden = !img;
@@ -334,7 +407,7 @@ function openReview(id) {
 // corrección a mano de las preguntas dudosas o tachadas: el profesor decide y la nota se recalcula
 function renderFix(s) {
   const box = $('#revFix');
-  const qs = s.role === 'error' ? [] : [...new Set([...Object.keys(s.res.dudas || {}), ...Object.keys(s.res.manual || {})])].sort((a, b) => a - b);
+  const qs = s.role === 'error' ? [] : [...new Set([...Object.keys(s.res.dudas || {}), ...Object.keys(s.res.manual || {}), ...fixExtra])].map(Number).sort((a, b) => a - b);
   if (!qs.length) { box.innerHTML = ''; return; }
   const letters = 'ABCDE'.slice(0, s.res.opciones || 4).split('');
   box.innerHTML = `<div class="fix"><b>Revisa estas preguntas</b><div class="hint" style="margin:2px 0 0">Mira la imagen de abajo y toca la respuesta que vale para cada pregunta. La nota se recalcula sola.</div>` +
@@ -346,6 +419,44 @@ function renderFix(s) {
         <span class="hint" style="margin:0">${esc(why)}</span></div>`;
     }).join('') + '</div>';
 }
+// corregir cualquier pregunta, el modelo o el nº de hoja
+function renderEdit(s) {
+  const box = $('#revEdit');
+  if (s.role === 'error') { box.innerHTML = ''; return; }
+  const nq = Object.keys(s.res.respuestas || {}).length || 80;
+  const mOpts = ['', 'A', 'B', 'C', 'D'].map(m => `<option value="${m}" ${(s.res.modelo || '') === m ? 'selected' : ''}>${m ? 'Modelo ' + m : 'Sin modelo'}</option>`).join('');
+  box.innerHTML = `<div class="edit">
+    ${s.role === 'alumno' ? `<label>Nº de hoja<input id="edHoja" inputmode="numeric" value="${s.res.hoja != null ? s.res.hoja : ''}" placeholder="sin número"></label>
+    <label>Modelo<select id="edModelo">${mOpts}</select></label>` : ''}
+    <div class="full"><label>Corregir otra pregunta<input id="edQ" inputmode="numeric" placeholder="nº de pregunta (1–${nq})"></label><button type="button" class="sec" id="edQgo">Corregir</button></div>
+  </div>`;
+}
+$('#revEdit').addEventListener('click', e => {
+  if (!e.target.closest('#edQgo')) return;
+  const s = S.sheets.find(x => x.id === revId); if (!s) return;
+  const q = parseInt($('#edQ').value, 10);
+  if (!(q >= 1 && String(q) in (s.res.respuestas || {}))) { toast('Escribe un número de pregunta de la hoja, por ejemplo 12.'); $('#edQ').focus(); return; }
+  fixExtra.add(q); renderFix(s);
+  const b = $('#revFix').querySelector(`[data-fix="${q}"]`); if (b) { b.scrollIntoView({ block: 'center' }); b.focus(); }
+});
+$('#revEdit').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'edQ') { e.preventDefault(); $('#edQgo').click(); } });
+$('#revEdit').addEventListener('change', e => {
+  const s = S.sheets.find(x => x.id === revId); if (!s) return;
+  if (e.target.id === 'edModelo') {
+    s.res.modelo = e.target.value; s.res.modeloManual = true;
+    s.res.avisos = (s.res.avisos || []).filter(a => !/modelos marcados/.test(a));
+  } else if (e.target.id === 'edHoja') {
+    const v = e.target.value.trim(), n = parseInt(v, 10);
+    if (v && !(n >= 1 && n <= 999)) { toast('El nº de hoja tiene que ser un número entre 1 y 999.'); return; }
+    const dup = v && S.sheets.find(x => x !== s && x.role === 'alumno' && x.res.hoja === n);
+    if (dup && !confirm(`Ya hay otra hoja con el nº ${n}. ¿Ponerlo igualmente?`)) { e.target.value = s.res.hoja != null ? s.res.hoja : ''; return; }
+    s.res.hoja = v ? n : null; s.res.hojaManual = true;
+    s.res.avisos = (s.res.avisos || []).filter(a => !/QR no leído|hoja sin número con NIA/.test(a));
+  } else return;
+  save(); render();
+  const y = $('#dlgRev').querySelector('.dlg-b').scrollTop;
+  openReview(s.id); $('#dlgRev').querySelector('.dlg-b').scrollTop = y;
+});
 $('#revFix').addEventListener('click', e => {
   const b = e.target.closest('[data-fix]'); if (!b) return;
   const s = S.sheets.find(x => x.id === revId); if (!s) return;
@@ -380,8 +491,9 @@ function loadExcelJS() {
 }
 async function buildExcel() {
   await loadExcelJS();
-  const { keys, rows } = gradeAll();
+  const { keys, rows, off } = gradeAll();
   const allKeys = keys || {};
+  const listLen = (S.opts.lista || []).length;
   const nq = Math.max(80 * 0, ...Object.values(allKeys).flatMap(k => Object.keys(k).map(Number)), 1);
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Corrector Hoja de Burbujas ' + VERSION;
@@ -395,15 +507,15 @@ async function buildExcel() {
   const nums = new Set(rows.map(r => r.hoja).filter(h => h));
   const all = rows.slice();
   if (nums.size) {
-    const lo = Math.min(...nums), pack = Math.floor((lo - 1) / 30) * 30 + 1, start = lo - pack <= 3 ? pack : lo;   // faltan los primeros de la lista
-    for (let h = start; h <= Math.max(...nums); h++) if (!nums.has(h))
+    const lo = Math.min(...nums), pack = Math.floor((lo - 1) / 30) * 30 + 1, start = (lo - pack <= 3 || listLen) ? pack : lo;   // faltan los primeros de la lista
+    for (let h = start; h <= Math.max(Math.max(...nums), off + listLen); h++) if (!nums.has(h))
       all.push({ hoja: h, modelo: '', nia: '', codigo: '', aciertos: null, fallos: null, blanco: null, nota: null,
-        revisar: ['No presentado'], archivo: '', respuestas: {}, detalle: {}, dudas: {}, manual: {}, falta: true, id: 0 });
+        revisar: ['No presentado'], archivo: '', respuestas: {}, detalle: {}, dudas: {}, manual: {}, falta: true, id: 0, alumno: nameFor(h, off) });
     all.sort((a, b) => (a.hoja == null) - (b.hoja == null) || (a.hoja || 0) - (b.hoja || 0) || a.id - b.id);
   }
   for (const r of all) {
     const man = Object.keys(r.manual || {});
-    const vals = [r.hoja, '', r.modelo, r.nia, r.codigo, r.aciertos, r.fallos, r.blanco, r.nota,
+    const vals = [r.hoja, r.alumno || '', r.modelo, r.nia, r.codigo, r.aciertos, r.fallos, r.blanco, r.nota,
       r.revisar.concat(man.length ? ['corregidas a mano: ' + man.join(', ')] : []).join('; '), r.archivo];
     for (let q = 1; q <= nq; q++) vals.push((r.respuestas || {})[q] || '');
     const row = ws.addRow(vals);
@@ -429,13 +541,14 @@ async function buildExcel() {
     ks.addRow(v);
   }
   const lg = wb.addWorksheet('Leyenda');
-  [['Nota', '(aciertos − penalización × fallos) / nº de preguntas de la clave × 10 (mínimo 0)'],
+  const pasoTxt = { 0.01: 'sin redondear (2 decimales)', 0.1: 'a 1 decimal', 0.25: 'a cuartos (0,25)', 0.5: 'a medios puntos (0,5)', 1: 'a enteros' }[S.opts.paso] || ('a múltiplos de ' + S.opts.paso);
+  [['Nota', `(aciertos − penalización × fallos) / nº de preguntas de la clave × ${fmt(S.opts.sobre)} (mínimo 0), redondeada ${pasoTxt}`],
    ['Penalización', OMR.penaltyLabel(S.penalty)],
    ['Verde', 'respuesta correcta'], ['Rojo', 'respuesta incorrecta'], ['Gris', 'en blanco'],
    ['Amarillo', 'revisar a mano: marca dudosa, tachadura o aviso'],
-   ['Alumno/a', 'rellénala con tu lista de correspondencias Nº de hoja → alumno'],
+   ['Alumno/a', 'sale de la lista de clase (línea 1 = hoja 1); si no la pusiste, rellénala tú'],
    ['Tachadas', 'una burbuja rellena con una X grande encima no cuenta'],
-   ['Varias correctas', 'si la clave tiene varias, hay que marcar exactamente esas'],
+   ['Varias correctas', S.opts.varias === 'cualquiera' ? 'vale marcar cualquiera de ellas (sin marcar ninguna incorrecta)' : 'si la clave tiene varias, hay que marcar exactamente esas'],
    ['No presentado', 'nº de hoja que falta entre los leídos: se deja la fila para que la lista no se descuadre'],
    ['Hoja en blanco', 'sin ninguna respuesta: nota 0, avisada y fuera de la media, por si el alumno/a no se presentó'],
    ['Versión', 'Corrector Hoja de Burbujas (web) v' + VERSION]].forEach(l => lg.addRow(l));
@@ -468,7 +581,7 @@ $('#btnShare').onclick = async () => {
 $('#btnNew').onclick = () => {
   if (S.sheets.length && !confirm('¿Empezar una corrección nueva? Se borrarán las hojas leídas (descarga antes el Excel si lo necesitas).')) return;
   for (const r of revImages.values()) URL.revokeObjectURL(r.url);
-  revImages.clear(); S.sheets = []; S.nextId = 1; save(); render();
+  revImages.clear(); IDB.clear(); S.sheets = []; S.nextId = 1; save(); render();
 };
 
 // ------------------------------------------------------------------ botones de entrada
@@ -576,13 +689,14 @@ $('#scanClose').onclick = stopScan;
 
 // ------------------------------------------------------------------ arranque
 (async () => {
-  load(); restorePenalty();
+  load(); restorePenalty(); restoreOpts();
   try {
     const ls = await Promise.all([4, 5].map(n => fetch(`layouts/layout_omr_v1.1_${n}.json`).then(r => r.json())));
     for (const L of ls) layouts[L.options.length] = L;
   } catch (e) {}
   render();
-  if (S.sheets.length) toast(`Recuperada la corrección anterior (${S.sheets.length} hojas)`);
+  if (S.sheets.length) { toast(`Recuperada la corrección anterior (${S.sheets.length} hojas)`); restoreImages(); }
+  else IDB.clear();
   if ('serviceWorker' in navigator && window.isSecureContext) {
     const hadSW = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.register('sw.js').catch(() => {});

@@ -355,6 +355,7 @@
       if (!rect) return { error: warn };
       const dark = darkMap(rect);
       const res = { error: '', avisos: warn ? [warn] : [] };
+      if (bwScan(rect.data, rect.cols, rect.rows)) res.avisos.push('escaneo en blanco y negro: las marcas flojas pueden perderse (escanea en gris)');
       const { qr, hasQR } = readQR(rect);
       res.hoja = qr ? qr.hoja : null;
       res.tiene_qr = hasQR;
@@ -452,17 +453,32 @@
     return 'cada fallo resta ' + Math.round(p * 10000) / 10000;
   }
 
+  /* Opciones de nota. penalty puede ser un número (lo que resta cada fallo) o
+     {penalty, sobre (nota máxima, 10), paso (redondeo: 0.01, 0.1, 0.25, 0.5, 1), varias ('exactas' | 'cualquiera')} */
+  function gradeOpts(p) {
+    const o = (p && typeof p === 'object') ? p : { penalty: +p || 0 };
+    return { penalty: +o.penalty || 0, sobre: +o.sobre > 0 ? +o.sobre : 10, paso: +o.paso > 0 ? +o.paso : 0.01,
+      varias: o.varias === 'cualquiera' ? 'cualquiera' : 'exactas' };
+  }
+  function roundStep(x, paso) {
+    if (Math.abs(paso - 0.01) < 1e-9) return Math.round(x * 100) / 100;
+    return Math.round(Math.floor(x / paso + 0.5 + 1e-9) * paso * 100) / 100;
+  }
   function grade(answers, key, penalty) {
+    const o = gradeOpts(penalty);
     let ok = 0, bad = 0, blank = 0;
     const detail = {};
     for (const [q, k] of Object.entries(key)) {
       const a = answers[q] || '';
+      const good = a.length === k.length && [...a].every(c => k.includes(c));
+      // «cualquiera»: en las preguntas con varias correctas vale marcar una o varias de ellas (ninguna incorrecta)
+      const any = o.varias === 'cualquiera' && k.length > 1 && [...a].every(c => k.includes(c));
       if (!a) { blank++; detail[q] = 'blank'; }
-      else if (a.length === k.length && [...a].every(c => k.includes(c))) { ok++; detail[q] = 'ok'; }
+      else if (good || any) { ok++; detail[q] = 'ok'; }
       else { bad++; detail[q] = 'bad'; }
     }
     const n = Object.keys(key).length;
-    const score = n ? Math.round(Math.max(0, (ok - penalty * bad) / n * 10) * 100) / 100 : 0;
+    const score = n ? roundStep(Math.max(0, (ok - o.penalty * bad) / n * o.sobre), o.paso) : 0;
     return { ok, bad, blank, score, detail };
   }
 
@@ -495,6 +511,8 @@
       const mu = keys.U && keys.modeloUnico;
       if (mu && MODELS.includes(res.modelo) && res.modelo && res.modelo !== mu) row.revisar.push(`modelo ${res.modelo}, pero solo hay clave del modelo ${mu}`);
       if (g.ok + g.bad === 0) { row.enBlanco = true; row.revisar.push('hoja en blanco (¿no presentado?)'); }
+      if (keys.U && !mu && keys.variosModelos && MODELS.includes(res.modelo) && res.modelo)
+        row.revisar.push(`hay hojas de los modelos ${keys.variosModelos}, pero una sola clave sin modelo: ¿falta alguna clave?`);
       const multi = Object.keys(key).filter(q => key[q].length === 1 && (res.respuestas[q] || '').length > 1);
       if (multi.length) row.revisar.push('varias marcas en ' + multi.join(', '));
     }
@@ -503,5 +521,21 @@
     return row;
   }
 
-  return { createReader, PENALTIES, parsePenalty, penaltyLabel, grade, buildKeys, gradeSheet, MODELS };
+  /* Excel: avisa si la única clave no tiene modelo y los exámenes son de varios modelos (lo marca en keys) */
+  function markModels(keys, sheets) {
+    if (!keys || !keys.U) return keys;
+    const ms = [...new Set(sheets.map(r => r.modelo).filter(m => m && m !== '?' && MODELS.includes(m)))].sort();
+    Object.defineProperty(keys, 'variosModelos', { value: ms.length > 1 ? ms.join(' y ') : '', configurable: true });
+    return keys;
+  }
+  /* B/N: un escaneo en blanco y negro casi no tiene grises (las marcas flojas se pierden) */
+  function bwScan(data, w, h) {
+    let dark = 0, mid = 0, n = 0;
+    for (let y = 0; y < h; y += 3) for (let x = 0; x < w; x += 3) {
+      const v = data[y * w + x]; n++;
+      if (v < 100) dark++; else if (v < 200) mid++;
+    }
+    return dark / n < 0.2 && mid < 0.3 * dark;
+  }
+  return { createReader, PENALTIES, parsePenalty, penaltyLabel, grade, gradeOpts, buildKeys, gradeSheet, markModels, bwScan, MODELS };
 });

@@ -24,6 +24,7 @@ Dependencias: pip install opencv-python numpy pymupdf openpyxl
 import argparse
 import io
 import json
+import math
 import os
 import re
 import shlex
@@ -355,6 +356,8 @@ class SheetReader:
             return {"error": warn}
         dark = self.dark_map(rect)
         res = {"error": "", "avisos": [warn] if warn else [], "rect": rect}
+        if bw_scan(rect):
+            res["avisos"].append("escaneo en blanco y negro: las marcas flojas pueden perderse (escanea en gris)")
         res["hoja"], qr_n = self.read_qr(rect)
         # ¿hay un QR impreso (aunque no se pueda leer)? Las hojas sin numerar tienen esa zona en blanco
         qx, qy = 105 * PPM, 282 * PPM
@@ -550,7 +553,48 @@ def penalty_label(p):
     return f"cada fallo resta {round(p, 4)}"
 
 
+def bw_scan(rect):
+    """Escaneo en blanco y negro: casi no hay grises (las marcas flojas se pierden)."""
+    s = rect[::3, ::3]
+    dark = int((s < 100).sum())
+    mid = int(((s >= 100) & (s < 200)).sum())
+    return dark / s.size < 0.2 and mid < 0.3 * dark
+
+
+ROUNDING = [(0.01, "sin redondear (2 decimales)"), (0.1, "a 1 decimal"), (0.25, "a cuartos (0,25)"),
+            (0.5, "a medios puntos (0,5)"), (1.0, "a enteros")]
+
+
+class Opciones:
+    """Cómo se calcula la nota. Se puede pasar en lugar del número de penalización."""
+
+    def __init__(self, penalizacion=0.0, sobre=10.0, paso=0.01, varias="exactas", lista=None):
+        self.penalty = float(penalizacion)
+        self.sobre = float(sobre) if float(sobre) > 0 else 10.0
+        self.paso = float(paso) if float(paso) > 0 else 0.01
+        self.varias = "cualquiera" if varias == "cualquiera" else "exactas"
+        self.lista = [n.strip() for n in (lista or [])]
+        while self.lista and not self.lista[-1]:
+            self.lista.pop()
+
+    def describe(self):
+        r = dict(ROUNDING).get(self.paso, f"a múltiplos de {self.paso:g}")
+        return (f"Penalización: {penalty_label(self.penalty)} · nota sobre {self.sobre:g} · redondeo {r} · "
+                f"varias correctas: {'vale cualquiera de ellas' if self.varias == 'cualquiera' else 'hay que marcar exactamente esas'}")
+
+
+def as_opts(p):
+    return p if isinstance(p, Opciones) else Opciones(p)
+
+
+def round_step(x, paso):
+    if abs(paso - 0.01) < 1e-9:
+        return round(x, 2)
+    return round(math.floor(x / paso + 0.5 + 1e-9) * paso, 2)
+
+
 def grade(answers, key, penalty=0.0):
+    o = as_opts(penalty)
     ok = bad = blank = 0
     detail = {}
     for q, k in key.items():
@@ -558,14 +602,31 @@ def grade(answers, key, penalty=0.0):
         if not a:
             blank += 1
             detail[q] = "blank"
-        elif set(a) == set(k):
+        elif set(a) == set(k) or (o.varias == "cualquiera" and len(k) > 1 and set(a) <= set(k)):
             ok += 1
             detail[q] = "ok"
         else:
             bad += 1
             detail[q] = "bad"
     n = len(key)
-    return ok, bad, blank, round(max(0.0, (ok - penalty * bad) / n * 10), 2) if n else 0.0, detail
+    return ok, bad, blank, round_step(max(0.0, (ok - o.penalty * bad) / n * o.sobre), o.paso) if n else 0.0, detail
+
+
+def read_name_list(path):
+    """Lista de clase: un nombre por línea, en el orden de los números de hoja (TXT o CSV; también la 1ª columna de un XLSX)."""
+    p = Path(path)
+    if p.suffix.lower() == ".xlsx":
+        from openpyxl import load_workbook
+        ws = load_workbook(p, read_only=True, data_only=True).active
+        return [str(r[0] or "").strip() for r in ws.iter_rows(values_only=True)]
+    raw = p.read_bytes()
+    for enc in ("utf-8-sig", "cp1252", "latin-1"):
+        try:
+            txt = raw.decode(enc)
+            break
+        except UnicodeDecodeError:
+            continue
+    return [ln.split(";")[0].split("\t")[0].strip() for ln in txt.splitlines()]
 
 
 def read_all(reader, files, log=print, progress=None):
@@ -598,7 +659,11 @@ def split_keys(items):
     for it in items:
         r = it["res"]
         if not r.get("error") and not r.get("tiene_qr"):
-            keys.append(it)
+            if r.get("nia"):                     # una clave no lleva NIA: es un examen en una hoja sin número
+                r["avisos"].append("hoja sin número con NIA: se corrige como examen (¿hoja de clave fotocopiada?)")
+                students.append(it)
+            else:
+                keys.append(it)
         else:
             students.append(it)
     infos = []
@@ -615,6 +680,8 @@ def grade_items(reader, items, keys, penalty=0.0, rev_dir=None, log=print):
     single = "U" in keys
     rows = []
     seen = {}
+    models = sorted({it["res"].get("modelo") for it in items if not it["res"].get("error")} & set(MODELS) - {""})
+    varios = " y ".join(models) if single and not getattr(keys, "modelo_unico", "") and len(models) > 1 else ""
     for it in items:                                     # nº de hoja repetido (escaneada dos veces...)
         h = it["res"].get("hoja") if not it["res"].get("error") else None
         if h:
@@ -647,6 +714,9 @@ def grade_items(reader, items, keys, penalty=0.0, rev_dir=None, log=print):
             if ok + bad == 0:
                 row["en_blanco"] = True
                 row["revisar"].append("hoja en blanco (¿no presentado?)")
+            if varios and res["modelo"] in MODELS and res["modelo"]:
+                row["revisar"].append(f"hay hojas de los modelos {varios}, pero una sola clave sin modelo: "
+                                      f"¿falta alguna clave?")
             multi = [q for q in key if len(key[q]) == 1 and len(res["respuestas"].get(q, "")) > 1]
             if multi:
                 row["revisar"].append("varias marcas en " + ", ".join(map(str, multi)))
@@ -694,19 +764,24 @@ def write_excel(path, rows, keys, penalty):
         c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
     colors = {"ok": "C6EFCE", "bad": "FFC7CE", "blank": "EDEDED"}
     thin = Side(style="thin", color="BBBBBB")
+    o = as_opts(penalty)
     rows = list(rows)
     nums = {r["hoja"] for r in rows if r["hoja"]}
+    offset = 0
     if nums:                                    # una fila por cada nº que falta: al pegar las notas no se descuadra
         lo = min(nums)
         pack = (lo - 1) // 30 * 30 + 1
-        start = pack if lo - pack <= 3 else lo   # si faltan los primeros de la lista, también
-        for h in range(start, max(nums) + 1):
+        offset = pack - 1                       # la 1ª línea de la lista de clase = 1ª hoja del pack
+        start = pack if (lo - pack <= 3 or o.lista) else lo   # si faltan los primeros de la lista, también
+        end = max(max(nums), offset + len(o.lista))
+        for h in range(start, end + 1):
             if h not in nums:
                 rows.append({"archivo": "", "hoja": h, "modelo": "", "nia": "", "codigo": "", "aciertos": None,
                              "fallos": None, "blanco": None, "nota": None, "revisar": ["No presentado"],
                              "respuestas": {}, "detalle": {}, "dudas": {}, "falta": True})
     for r in sorted(rows, key=lambda r: (r["hoja"] is None, r["hoja"] or 0, r["archivo"])):
-        ws.append([r["hoja"], "", r["modelo"], r["nia"], r["codigo"], r["aciertos"], r["fallos"], r["blanco"],
+        name = o.lista[r["hoja"] - offset - 1] if r["hoja"] and 0 < r["hoja"] - offset <= len(o.lista) else ""
+        ws.append([r["hoja"], name, r["modelo"], r["nia"], r["codigo"], r["aciertos"], r["fallos"], r["blanco"],
                    r["nota"], "; ".join(r["revisar"]), r["archivo"]] +
                   [r["respuestas"].get(q, "") for q in range(1, nq + 1)])
         rr = ws.max_row
@@ -750,13 +825,15 @@ def write_excel(path, rows, keys, penalty):
 
     info = wb.create_sheet("Leyenda")
     for line in [
-        ["Nota", f"(aciertos − penalización × fallos) / nº de preguntas de la clave × 10 (mínimo 0)"],
-        ["Penalización", penalty_label(penalty)],
+        ["Nota", f"(aciertos − penalización × fallos) / nº de preguntas de la clave × {o.sobre:g} (mínimo 0), "
+                 f"redondeada {dict(ROUNDING).get(o.paso, f'a múltiplos de {o.paso:g}')}"],
+        ["Penalización", penalty_label(o.penalty)],
         ["Verde", "respuesta correcta"], ["Rojo", "respuesta incorrecta"], ["Gris", "en blanco"],
         ["Amarillo", "revisar a mano: marca dudosa, tachadura o aviso"],
-        ["Alumno/a", "rellénala con tu lista de correspondencias Nº de hoja → alumno"],
+        ["Alumno/a", "sale de la lista de clase (línea 1 = hoja 1); si no la pusiste, rellénala tú"],
         ["Tachadas", "una burbuja rellena con una X grande encima no cuenta"],
-        ["Varias correctas", "si la clave tiene varias, hay que marcar exactamente esas"],
+        ["Varias correctas", "vale marcar cualquiera de ellas (sin marcar ninguna incorrecta)" if o.varias == "cualquiera"
+         else "si la clave tiene varias, hay que marcar exactamente esas"],
         ["No presentado", "nº de hoja que falta entre los leídos: se deja la fila para que la lista no se descuadre"],
         ["Hoja en blanco", "sin ninguna respuesta: nota 0, avisada para que compruebes si el alumno/a no se presentó"],
         ["Versión", f"corrector OMR v{VERSION}"],
@@ -829,7 +906,7 @@ def run_batch(key_files, student_files, out_xlsx, penalty=0.0, log=print, mixed=
     for line in describe_keys(infos):
         log("Clave " + line)
     keys = build_keys(infos)
-    log(f"Penalización: {penalty_label(penalty)}")
+    log(as_opts(penalty).describe())
     if items is None:
         items = read_all(reader, student_files, log)
     rows = grade_items(reader, items, keys, penalty, rev_dir, log)
@@ -923,6 +1000,8 @@ button.sec{background:#e9e9e6;color:#111}button:disabled{opacity:.4;cursor:defau
 .pills{display:flex;gap:6px;flex-wrap:wrap}.pills label{border:1px solid var(--line);border-radius:20px;padding:5px 12px;cursor:pointer;font-size:14px;user-select:none}
 .pills label input{display:none}.pills label.on{background:#111;color:#fff;border-color:#111}
 .gone{background:#fdecea;border-color:#e6b0aa}
+.opts{display:flex;flex-wrap:wrap;gap:10px 18px;margin-top:10px;font-size:14px}.opts label{display:flex;flex-direction:column;gap:4px}
+textarea{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;width:100%}
 .bar{height:8px;background:#eee;border-radius:4px;overflow:hidden;flex:1;min-width:160px}.bar>i{display:block;height:100%;width:0;background:#111;transition:.2s}
 .nota{font-weight:700}.rev{color:var(--warn);font-size:13px}.info{font-size:13px;background:#f4f4f1;border-radius:8px;padding:8px 12px;margin-top:12px}
 [hidden]{display:none!important}
@@ -957,13 +1036,21 @@ button.sec{background:#e9e9e6;color:#111}button:disabled{opacity:.4;cursor:defau
 <label><input type="radio" name="p" value="otro">Otro…</label>
 <span id="potherBox" hidden style="flex-basis:100%;margin-top:6px;font-size:14px">Cada fallo resta <input id="pother" placeholder="0,2 o 1/5" style="width:110px"> aciertos <span class="hint">(en positivo)</span></span>
 </div>
+<details id="mas" style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">Más opciones: nota sobre, redondeo, varias correctas, lista de clase</summary>
+<div class="opts">
+<label>Nota sobre <input id="osobre" value="10" inputmode="decimal" style="width:70px"></label>
+<label>Redondeo <select id="opaso"><option value="0.01">sin redondear (2 decimales)</option><option value="0.1">a 1 decimal</option><option value="0.25">a cuartos (0,25)</option><option value="0.5">a medios puntos (0,5)</option><option value="1">a enteros</option></select></label>
+<label>Si una pregunta tiene varias correctas <select id="ovarias"><option value="exactas">hay que marcar exactamente esas</option><option value="cualquiera">vale cualquiera de ellas</option></select></label>
+<label style="flex-basis:100%">Lista de clase (opcional): pega los nombres, uno por línea, en el orden de los números de hoja. Saldrán en la columna Alumno/a del Excel.
+<textarea id="olista" rows="5" placeholder="GARCÍA LÓPEZ, Ana&#10;MARTÍNEZ PÉREZ, Luis&#10;…"></textarea></label>
+</div></details>
 <div class="row" style="margin-top:14px"><button id="go" disabled>Corregir</button><button class="sec" id="reset">Empezar de nuevo</button>
 <div class="bar"><i id="pb"></i></div><span id="st" class="hint" style="margin:0"></span></div>
 <div id="res" hidden>
 <div class="info" id="kinfo"></div>
 <div class="row" style="margin-top:14px"><a id="dx"><button>Descargar Excel</button></a>
 <a id="dz"><button class="sec">Imágenes de revisión (.zip)</button></a></div>
-<table id="tr"><thead><tr><th>Nº hoja</th><th>Modelo</th><th>NIA</th><th>Aciertos</th><th>Fallos</th><th>Blanco</th><th>Nota</th><th>Revisar</th></tr></thead><tbody></tbody></table></div>
+<table id="tr"><thead><tr><th>Nº hoja</th><th>Alumno/a</th><th>Modelo</th><th>NIA</th><th>Aciertos</th><th>Fallos</th><th>Blanco</th><th>Nota</th><th>Revisar</th></tr></thead><tbody></tbody></table></div>
 </section>
 <p class="hint" style="text-align:center"><a href="#" id="quit">Cerrar el corrector</a></p>
 </main>
@@ -1012,7 +1099,8 @@ function draw(){const tb=$('#tk tbody');tb.innerHTML='';$('#tk').hidden=!keys.le
 $('#cls').onclick=async()=>{await api('/api/borrar?rol=alumno',{method:'POST'});nstud=0;names=[];draw()};
 $('#go').onclick=async()=>{const p=pen();if(p===''){msg('Escribe cuánto resta cada fallo en «Otro…» (por ejemplo 0,2 o 1/5).',true);$('#pother').focus();return}
  $('#go').disabled=true;$('#res').hidden=true;msg('');$('#pb').style.width=0;
- const body={junto,claves:keys.filter(k=>!k.error).map(k=>({id:k.id,modelo:k.modelo})),penalizacion:p};
+ const sobre=$('#osobre').value.trim().replace(',','.');if(!(+sobre>0)){msg('«Nota sobre» tiene que ser un número mayor que 0, por ejemplo 10.',true);$('#mas').open=true;$('#osobre').focus();$('#go').disabled=false;return}
+ const body={junto,claves:keys.filter(k=>!k.error).map(k=>({id:k.id,modelo:k.modelo})),penalizacion:p,sobre:+sobre,paso:+$('#opaso').value,varias:$('#ovarias').value,lista:$('#olista').value.split(/\r?\n/)};
  const j=await api('/api/corregir',{method:'POST',body:JSON.stringify(body)});if(dead)return;
  if(j.error){msg(j.error,true);$('#go').disabled=false;return}
  const t=setInterval(async()=>{const e=await api('/api/estado');if(e.net){clearInterval(t);return}
@@ -1020,7 +1108,7 @@ $('#go').onclick=async()=>{const p=pen();if(p===''){msg('Escribe cuánto resta c
   if(e.error){clearInterval(t);$('#st').innerHTML='<span class=err>'+esc(e.error)+'</span>'+(e.claves&&e.claves.length?'<br>Claves encontradas: '+e.claves.map(esc).join(' · '):'');$('#go').disabled=false}
   if(e.fin){clearInterval(t);show(e);$('#go').disabled=false}},400)}
 function show(e){const tb=$('#tr tbody');tb.innerHTML='';e.filas.forEach(r=>{const tr=document.createElement('tr');
- tr.innerHTML=`<td>${r.hoja??'—'}</td><td>${esc(r.modelo)||'—'}</td><td>${esc(r.nia)}</td><td>${r.aciertos??''}</td><td>${r.fallos??''}</td><td>${r.blanco??''}</td><td class=nota>${num(r.nota)}</td><td class=rev>${r.hoja==null&&r.revisar?'<b>'+esc(r.archivo)+'</b>: ':''}${esc(r.revisar)}</td>`;tb.appendChild(tr)});
+ tr.innerHTML=`<td>${r.hoja??'—'}</td><td>${esc(r.alumno)}</td><td>${esc(r.modelo)||'—'}</td><td>${esc(r.nia)}</td><td>${r.aciertos??''}</td><td>${r.fallos??''}</td><td>${r.blanco??''}</td><td class=nota>${num(r.nota)}</td><td class=rev>${r.hoja==null&&r.revisar?'<b>'+esc(r.archivo)+'</b>: ':''}${esc(r.revisar)}</td>`;tb.appendChild(tr)});
  const n=e.filas.length,nr=e.filas.filter(r=>r.revisar).length,ns=e.filas.filter(r=>r.nota!=null&&!/hoja en blanco/.test(r.revisar||''));
  const media=ns.length?ns.reduce((a,r)=>a+r.nota,0)/ns.length:null;
  $('#kinfo').innerHTML='<b>'+n+' hoja(s) corregida(s)</b>'+(media!=null?' · nota media '+num(media):'')+(nr?' · <span class=rev>'+nr+' para revisar</span>':'')+'<br>'+
@@ -1088,7 +1176,7 @@ class Session:
         elif not self.students:
             raise ValueError("Arrastra primero el escaneo con la clave y los exámenes")
         self.state = {"hecho": 0, "total": 0, "fin": False, "error": "", "filas": [], "claves": [],
-                      "penalizacion": penalty_label(penalty)}
+                      "penalizacion": as_opts(penalty).describe().replace("Penalización: ", "")}
 
         def prog(i, n):
             self.state.update(hecho=i, total=n)
@@ -1113,8 +1201,13 @@ class Session:
                     for f in sorted((out / "revision").glob("*.jpg")):
                         z.write(f, f.name)
                 rows.sort(key=lambda r: (r["hoja"] is None, r["hoja"] or 0, r["archivo"]))
+                o = as_opts(penalty)
+                nums = [r["hoja"] for r in rows if r["hoja"]]
+                off = (min(nums) - 1) // 30 * 30 if nums else 0
                 self.state["filas"] = [{c: r[c] for c in ("hoja", "modelo", "nia", "aciertos", "fallos", "blanco",
                                                           "nota", "archivo")} | {"revisar": "; ".join(r["revisar"])}
+                                       | {"alumno": o.lista[r["hoja"] - off - 1] if r["hoja"] and 0 < r["hoja"] - off
+                                          <= len(o.lista) else ""}
                                        for r in rows]
                 self.state["fin"] = True
             except Exception as e:                       # noqa: BLE001
@@ -1188,7 +1281,9 @@ def web(open_browser=True, auto_close=False, port=0):
                     if S.busy:
                         return self.send(200, {"error": "Ya hay una corrección en marcha."})
                     b = json.loads(data or b"{}")
-                    S.start(b.get("claves", []), parse_penalty(b.get("penalizacion", 0)), bool(b.get("junto")))
+                    opts = Opciones(parse_penalty(b.get("penalizacion", 0)), b.get("sobre", 10) or 10,
+                                    b.get("paso", 0.01) or 0.01, b.get("varias", "exactas"), b.get("lista") or [])
+                    S.start(b.get("claves", []), opts, bool(b.get("junto")))
                     return self.send(200, {"ok": True})
                 if u.path == "/api/reiniciar":
                     if S.busy:
@@ -1251,6 +1346,11 @@ def main():
     ap.add_argument("--alumnos", nargs="+", help="exámenes de los alumnos: archivos o carpetas")
     ap.add_argument("-o", "--salida", default="resultados_test.xlsx", help="Excel de resultados")
     ap.add_argument("--penalizacion", default="0", help="lo que resta cada fallo: 0, 1, 1/2, 1/3, 1/4 o un número")
+    ap.add_argument("--sobre", default="10", help="nota máxima (por defecto 10)")
+    ap.add_argument("--redondeo", default="0.01", help="redondear la nota a múltiplos de: 0.01 (sin redondear), 0.1, 0.25, 0.5 o 1")
+    ap.add_argument("--varias", choices=["exactas", "cualquiera"], default="exactas",
+                    help="preguntas con varias correctas: hay que marcar exactamente esas o vale cualquiera de ellas")
+    ap.add_argument("--lista", help="lista de clase (TXT, CSV o XLSX): un nombre por línea en el orden de los números de hoja")
     ap.add_argument("--consola", action="store_true", help="modo consola: arrastrar archivos al terminal")
     ap.add_argument("--sin-navegador", action="store_true", help="no abrir el navegador automáticamente")
     ap.add_argument("--auto-cerrar", action="store_true", help="terminar solo al cerrar la pestaña del navegador")
@@ -1262,7 +1362,14 @@ def main():
     if a.consola:
         return console()
     try:
-        pen = parse_penalty(a.penalizacion)
+        try:
+            sobre, paso = float(a.sobre.replace(",", ".")), float(a.redondeo.replace(",", "."))
+            if sobre <= 0 or paso <= 0:
+                raise ValueError
+        except ValueError:
+            raise ValueError("--sobre y --redondeo tienen que ser números mayores que 0 (por ejemplo --sobre 10 --redondeo 0.5)") from None
+        pen = Opciones(parse_penalty(a.penalizacion), sobre, paso, a.varias,
+                       read_name_list(a.lista) if a.lista else None)
         if a.todo:
             return run_batch([], expand_inputs(a.todo + (a.alumnos or []), log=print), a.salida, pen, mixed=True)
         if a.claves or a.alumnos:

@@ -36,8 +36,8 @@ TEXTS = {
         "instr": "INSTRUCCIONES",
         "lines": [
             "1. Usa bolígrafo negro o azul oscuro, o lápiz 2B.",
-            "2. No dobles ni arrugues la hoja.",
-            "3. No escribas fuera de los espacios indicados.",
+            "2. No dobles la hoja ni escribas fuera de los espacios.",
+            "3. Contesta de la 1 a la ______ y marca tu MODELO si lo hay.",
             "4. NIA y código de examen: solo si te los pide tu profesor/a.",
             "5. Rellena la burbuja entera; si la rodeas, no se lee:",
         ],
@@ -58,8 +58,8 @@ TEXTS = {
         "instr": "INSTRUCCIONS",
         "lines": [
             "1. Usa bolígraf negre o blau fosc, o llapis 2B.",
-            "2. No doblegues ni arrugues el full.",
-            "3. No escrigues fora dels espais indicats.",
+            "2. No doblegues el full ni escrigues fora dels espais.",
+            "3. Respon de la 1 a la ______ i marca el teu MODEL si n'hi ha.",
             "4. NIA i codi d'examen: només si t'ho demana el professor/a.",
             "5. Emplena la bombolla sencera; si l'encercles, no es llig:",
         ],
@@ -393,7 +393,7 @@ def draw_page(c, T, opts, sheet_no, layout):
         from reportlab.graphics.barcode.qr import QrCodeWidget
         from reportlab.graphics.shapes import Drawing
         qs = 14
-        qr = QrCodeWidget(qr_text(nopts, sheet_no), barLevel="M", barBorder=2)
+        qr = QrCodeWidget(qr_text(nopts, sheet_no), barLevel="H", barBorder=2)
         x1, y1, x2, y2 = qr.getBounds()
         d = Drawing(M(qs), M(qs), transform=[M(qs) / (x2 - x1), 0, 0, M(qs) / (y2 - y1), 0, 0])
         d.add(qr)
