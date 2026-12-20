@@ -35,14 +35,25 @@ import zipfile
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
-import cv2
-import numpy as np
+try:
+    import cv2
+    import numpy as np
+    cv2.aruco.ArucoDetector                             # OpenCV >= 4.7
+except (ImportError, AttributeError) as _e:             # mensaje claro en vez de un error en inglés
+    print("\nFalta un componente del corrector o es demasiado antiguo (" + str(_e) + ").\n"
+          "  En Windows: vuelve a ejecutar Instalar_Windows.bat.\n"
+          "  En LliureX/Linux: python3 -m pip install --user -U -r requirements-corrector.txt\n",
+          file=sys.stderr if sys.stderr else None)
+    if sys.stdin and sys.stdin.isatty():
+        input("Pulsa Enter para salir.")
+    sys.exit(1)
 
 VERSION = "1.4"                             # versión del programa (las hojas siguen siendo la plantilla v1.1)
 HERE = Path(__file__).resolve().parent
 PPM = 10                                    # píxeles por mm de la hoja enderezada
 IMG_EXT = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".bmp", ".webp"}
 ALL_EXT = IMG_EXT | {".pdf"}
+FORMATO_NO = "formato no admitido (usa fotos JPG/PNG o PDF; las fotos HEIC del iPhone no valen)"
 MODELS = "ABCD"
 
 FILL_ON = 0.45                              # fracción de tinta para considerar marcada
@@ -59,7 +70,11 @@ def load_pages(path):
         try:
             import pymupdf
         except ImportError:                                 # PyMuPDF antiguo
-            import fitz as pymupdf
+            try:
+                import fitz as pymupdf
+            except ImportError:
+                raise ImportError("falta el componente PyMuPDF para leer PDF (vuelve a ejecutar el instalador "
+                                  "o: pip install pymupdf)") from None
         pages = []
         with pymupdf.open(path) as doc:
             for i, page in enumerate(doc):
@@ -75,14 +90,21 @@ def load_pages(path):
     return []
 
 
-def expand_inputs(items):
+def expand_inputs(items, log=None):
+    """Archivos de imagen/PDF de la lista (las carpetas se recorren). Con log, avisa de lo que se ignora."""
     files = []
     for it in items:
         p = Path(it)
         if p.is_dir():
-            files += sorted(f for f in p.rglob("*") if f.suffix.lower() in ALL_EXT)
+            found = sorted(f for f in p.rglob("*") if f.suffix.lower() in ALL_EXT    # sin las imágenes de
+                           and not any(d.endswith("_revision") for d in f.relative_to(p).parts[:-1]))  # revisión
+            if not found and log:
+                log(f"  Aviso: en la carpeta {p} no hay fotos ni PDF.")
+            files += found
         elif p.exists() and p.suffix.lower() in ALL_EXT:
             files.append(p)
+        elif log:
+            log(f"  Aviso: no encuentro {p}." if not p.exists() else f"  Aviso: {p.name}: {FORMATO_NO}.")
     return files
 
 
@@ -307,18 +329,38 @@ def read_key(reader, path):
         info["error"] = f"no se puede abrir: {e}"
         return info
     if not pages:
-        info["error"] = "formato no admitido"
+        info["error"] = FORMATO_NO
         return info
-    res = reader.read(pages[0][1])
+    return _key_info(reader, info, pages[0][1])
+
+
+def _key_info(reader, info, img):
+    res = reader.read(img)
     if res.get("error"):
         info["error"] = res["error"]
         return info
     info["modelo"] = res["modelo"] if res["modelo"] in MODELS else ""
     info["clave"] = {q: a for q, a in res["respuestas"].items() if a}
     info["opciones"] = res["opciones"]
+    info["tiene_qr"] = res.get("tiene_qr", False)
     if not info["clave"]:
         info["error"] = "no hay ninguna respuesta marcada"
     return info
+
+
+def read_keys(reader, path):
+    """Como read_key, pero un PDF de varias páginas da una clave por página (p. ej. modelos A y B juntos)."""
+    try:
+        pages = load_pages(path)
+    except Exception:                                       # noqa: BLE001
+        pages = []
+    if len(pages) <= 1:
+        return [read_key(reader, path)]
+    out = []
+    for label, img in pages:
+        out.append(_key_info(reader, {"archivo": label, "ruta": str(path), "modelo": "", "clave": {},
+                                      "opciones": None, "error": ""}, img))
+    return out
 
 
 def build_keys(key_infos):
@@ -328,14 +370,16 @@ def build_keys(key_infos):
         raise ValueError("No hay ninguna clave válida")
     if len(good) == 1:
         return {"U": good[0]["clave"]}
-    keys = {}
+    keys, names = {}, {}
     for k in good:
         m = k["modelo"]
         if m not in MODELS:
-            raise ValueError(f"La clave {k['archivo']} no tiene marcado el MODELO (A, B, C o D)")
+            raise ValueError(f"Hay {len(good)} claves y la de {k['archivo']} no tiene marcado el MODELO (A, B, C o D): "
+                             f"elígelo en la lista o quita las claves que sobran")
         if m in keys:
-            raise ValueError(f"Hay dos claves del modelo {m}")
-        keys[m] = k["clave"]
+            raise ValueError(f"Hay dos claves del modelo {m} ({names[m]} y {k['archivo']}): quita una. "
+                             f"Si la clave va mezclada con los exámenes, usa el modo «Todo junto»")
+        keys[m], names[m] = k["clave"], k["archivo"]
     return keys
 
 
@@ -346,15 +390,25 @@ PENALTIES = [("nada", 0.0, "No resta"), ("1", 1.0, "1 fallo resta 1 acierto"),
 
 def parse_penalty(text):
     """Admite 0, 0,25, 1/3, 'nada', 'un tercio'..."""
-    t = str(text).strip().lower().replace(",", ".").lstrip("-−– ")   # con o sin signo significa lo mismo
+    raw = str(text).strip()
+    t = raw.lower().replace(",", ".").lstrip("-−– ")   # con o sin signo significa lo mismo
     words = {"": 0.0, "nada": 0.0, "no": 0.0, "0": 0.0, "una": 1.0, "uno": 1.0, "media": 0.5, "medio": 0.5,
              "un tercio": 1 / 3, "tercio": 1 / 3, "un cuarto": 0.25, "cuarto": 0.25}
     if t in words:
         return words[t]
-    if "/" in t:
-        a, b = t.split("/", 1)
-        return float(a) / float(b)
-    return float(t)
+    try:
+        if "/" in t:
+            a, b = t.split("/", 1)
+            v = float(a) / float(b)
+        else:
+            v = float(t)
+    except (ValueError, ZeroDivisionError):
+        raise ValueError(f"No entiendo la penalización «{raw}». Escribe un número como 0,25 o una "
+                         f"fracción como 1/3.") from None
+    if not 0 <= v <= 1:
+        raise ValueError(f"La penalización «{raw}» no es razonable: cada fallo puede restar entre 0 y 1 acierto "
+                         f"(por ejemplo 0,25 o 1/3).")
+    return v
 
 
 def penalty_label(p):
@@ -384,18 +438,24 @@ def grade(answers, key, penalty=0.0):
 
 def read_all(reader, files, log=print, progress=None):
     """Lee todas las páginas de todos los archivos. Devuelve [{'etiqueta', 'res'}]."""
-    pages = []
+    pages, bad = [], {}
     for f in files:
+        name = Path(f).name
         try:
-            pages += load_pages(f)
+            got = load_pages(f)
+            if not got:
+                bad[name] = FORMATO_NO
+                pages.append((name, None))
+            pages += got
         except Exception as e:                              # noqa: BLE001
-            pages.append((Path(f).name, None))
-            log(f"  {Path(f).name}: {e}")
+            bad[name] = str(e) if isinstance(e, ImportError) else "archivo dañado o ilegible"
+            pages.append((name, None))
+            log(f"  {name}: no se puede abrir ({e})")
     items = []
     for i, (label, img) in enumerate(pages, 1):
         if progress:
             progress(i, len(pages))
-        res = {"error": "archivo ilegible"} if img is None else reader.read(img)
+        res = {"error": bad.get(label, "archivo ilegible")} if img is None else reader.read(img)
         items.append({"etiqueta": label, "res": res})
     return items
 
@@ -422,6 +482,11 @@ def split_keys(items):
 def grade_items(reader, items, keys, penalty=0.0, rev_dir=None, log=print):
     single = "U" in keys
     rows = []
+    seen = {}
+    for it in items:                                     # nº de hoja repetido (escaneada dos veces...)
+        h = it["res"].get("hoja") if not it["res"].get("error") else None
+        if h:
+            seen[h] = seen.get(h, 0) + 1
     for i, it in enumerate(items, 1):
         label, res = it["etiqueta"], it["res"]
         row = {"archivo": label, "hoja": None, "modelo": "", "nia": "", "codigo": "", "aciertos": None,
@@ -435,6 +500,8 @@ def grade_items(reader, items, keys, penalty=0.0, rev_dir=None, log=print):
         row.update({k: res[k] for k in ("hoja", "modelo", "nia", "codigo")})
         row["respuestas"], row["dudas"] = res["respuestas"], res["dudas"]
         row["revisar"] += res["avisos"]
+        if row["hoja"] and seen.get(row["hoja"], 0) > 1:
+            row["revisar"].append(f"la hoja nº {row['hoja']} aparece {seen[row['hoja']]} veces")
         key = keys["U"] if single else keys.get(res["modelo"])
         if key is None:
             row["revisar"].append("modelo sin marcar" if res["modelo"] in ("", "?")
@@ -449,7 +516,12 @@ def grade_items(reader, items, keys, penalty=0.0, rev_dir=None, log=print):
             row["revisar"].append("ver preguntas " + ", ".join(map(str, sorted(res["dudas"]))))
         if rev_dir:
             name = f"hoja_{row['hoja']:03d}" if row["hoja"] else f"sin_numero_{i:03d}"
-            cv2.imwrite(str(Path(rev_dir) / f"{name}.jpg"), reader.review_image(res, key), [cv2.IMWRITE_JPEG_QUALITY, 80])
+            if row["hoja"] and seen.get(row["hoja"], 0) > 1:
+                name += f"_{i:03d}"                     # que una no machaque a la otra
+            # imencode + tofile: cv2.imwrite falla sin avisar en Windows si la ruta lleva tildes o ñ (C:\Users\José)
+            ok_, buf = cv2.imencode(".jpg", reader.review_image(res, key), [cv2.IMWRITE_JPEG_QUALITY, 80])
+            if ok_:
+                buf.tofile(str(Path(rev_dir) / f"{name}.jpg"))
         rows.append(row)
         log(f"  {label}: hoja {row['hoja'] or '-'} · modelo {row['modelo'] or '-'} · nota {row['nota']}")
     return rows
@@ -509,6 +581,13 @@ def write_excel(path, rows, keys, penalty):
         ws.column_dimensions[get_column_letter(11 + q)].width = 4.5
     ws.freeze_panes = "C2"
     ws.auto_filter.ref = ws.dimensions
+    # al imprimir: solo el resumen (hasta «Revisar»), en horizontal, a una página de ancho y con la cabecera
+    ws.print_area = f"A1:J{ws.max_row}"
+    ws.print_title_rows = "1:1"
+    ws.page_setup.orientation = "landscape"
+    ws.page_setup.paperSize = ws.PAPERSIZE_A4
+    ws.page_setup.fitToWidth, ws.page_setup.fitToHeight = 1, 0
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
 
     ks = wb.create_sheet("Claves")
     ks.append(["Modelo", "Nº preguntas"] + [f"P{q}" for q in range(1, nq + 1)])
@@ -529,17 +608,61 @@ def write_excel(path, rows, keys, penalty):
         ["Versión", f"corrector OMR v{VERSION}"],
     ]:
         info.append(line)
+    for row in info.iter_rows(min_col=1, max_col=1):
+        c = {"Verde": "C6EFCE", "Rojo": "FFC7CE", "Gris": "EDEDED", "Amarillo": "FFEB9C"}.get(row[0].value)
+        if c:
+            row[0].fill = PatternFill("solid", fgColor=c)
+        row[0].font = Font(bold=True)
     info.column_dimensions["A"].width = 16
     info.column_dimensions["B"].width = 90
     wb.save(path)
 
 
+def output_path(out):
+    """Admite una carpeta o un nombre sin extensión como destino del Excel."""
+    out = Path(out).expanduser()
+    if out.is_dir():
+        return out / "resultados_test.xlsx"
+    if out.suffix.lower() != ".xlsx":
+        out = out.with_name(out.name + ".xlsx")
+    return out
+
+
+def save_excel(out_xlsx, rows, keys, penalty, log=print):
+    """Guarda el Excel; si está abierto en Excel (Windows lo bloquea), lo guarda con otro nombre."""
+    out_xlsx = Path(out_xlsx)
+    for n in range(0, 20):
+        dest = out_xlsx if n == 0 else out_xlsx.with_name(f"{out_xlsx.stem} ({n}){out_xlsx.suffix}")
+        try:
+            write_excel(dest, rows, keys, penalty)
+        except PermissionError:
+            if n == 0:
+                log(f"\nAviso: no puedo escribir {out_xlsx.name}: seguramente está abierto en Excel "
+                    f"o la carpeta es de solo lectura. Pruebo con otro nombre…")
+            if not os.access(out_xlsx.parent, os.W_OK):
+                break
+            continue
+        return dest
+    raise PermissionError(f"No puedo guardar el Excel en {out_xlsx.parent}. Ciérralo si está abierto en Excel "
+                          f"o elige otra carpeta (por ejemplo, Documentos).")
+
+
 def run_batch(key_files, student_files, out_xlsx, penalty=0.0, log=print, mixed=False):
     """key_files vacío y mixed=True: las claves van mezcladas con los exámenes (hojas sin número)."""
     reader = SheetReader()
-    out_xlsx = Path(out_xlsx)
+    out_xlsx = output_path(out_xlsx)
+    if not mixed and not key_files:
+        raise ValueError("No hay ninguna hoja clave (foto o PDF) que se pueda usar.")
+    if not student_files and not key_files:
+        raise ValueError("No hay ningún examen (foto o PDF) que corregir.")
+    if not student_files:
+        raise ValueError("No hay ningún examen de alumno (foto o PDF) que corregir.")
     rev_dir = out_xlsx.with_name(out_xlsx.stem + "_revision")
-    rev_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        rev_dir.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        raise PermissionError(f"No puedo crear la carpeta {rev_dir}. Elige otra carpeta para el Excel "
+                              f"(por ejemplo, Documentos).") from None
     if mixed:
         log("Leyendo todas las hojas…")
         items = read_all(reader, list(key_files) + list(student_files), log)
@@ -547,7 +670,7 @@ def run_batch(key_files, student_files, out_xlsx, penalty=0.0, log=print, mixed=
         if not infos:
             raise ValueError("No hay ninguna hoja sin número: no encuentro la clave")
     else:
-        infos = [read_key(reader, k) for k in key_files]
+        infos = [i for k in key_files for i in read_keys(reader, k)]
         items = None
     for line in describe_keys(infos):
         log("Clave " + line)
@@ -556,8 +679,10 @@ def run_batch(key_files, student_files, out_xlsx, penalty=0.0, log=print, mixed=
     if items is None:
         items = read_all(reader, student_files, log)
     rows = grade_items(reader, items, keys, penalty, rev_dir, log)
-    write_excel(out_xlsx, rows, keys, penalty)
-    log(f"\nExcel guardado en: {out_xlsx}\nImágenes de revisión: {rev_dir}")
+    out_xlsx = save_excel(out_xlsx, rows, keys, penalty, log)
+    nrev = sum(1 for r in rows if r["revisar"])
+    log(f"\n{len(rows)} hoja(s) corregida(s)" + (f"; {nrev} para revisar (en amarillo en el Excel)" if nrev else "")
+        + f".\nExcel guardado en: {out_xlsx}\nImágenes de revisión: {rev_dir}")
     return rows
 
 
@@ -573,10 +698,11 @@ def ask_penalty():
             if op.isdigit() and 1 <= int(op) <= len(PENALTIES):
                 return PENALTIES[int(op) - 1][1]
             if op == str(len(PENALTIES) + 1):
-                return parse_penalty(input("   Escribe cuánto resta (por ejemplo 0,2 o 1/5): "))
-        except (ValueError, ZeroDivisionError):
-            pass
-        print("   No lo entiendo, prueba otra vez.")
+                return parse_penalty(input("   Escribe cuánto resta (por ejemplo 0,2 o 1/5): ") or "?")
+        except (ValueError, ZeroDivisionError) as e:
+            print(f"   {e}")
+            continue
+        print(f"   Escribe un número del 1 al {len(PENALTIES) + 1}.")
 
 
 def ask_files(prompt):
@@ -588,6 +714,13 @@ def ask_files(prompt):
 
 
 def console():
+    try:
+        _console()
+    except (KeyboardInterrupt, EOFError):
+        print("\nCancelado.")
+
+
+def _console():
     print(f"\n=== Corrector OMR v{VERSION} (modo consola) ===")
     print("Arrastra los archivos a esta ventana y pulsa Enter.\n")
     mode = input("¿La clave va en el mismo escaneo que los exámenes? (s/N): ").strip().lower()
@@ -600,8 +733,8 @@ def console():
         students = ask_files("2) Exámenes de los alumnos (archivos o carpeta): ")
     pen = ask_penalty()
     out = Path(students[0]).parent / "resultados_test.xlsx"
-    o = input(f"4) Guardar el Excel en [{out}]: ").strip()
-    if o:
+    o = input(f"4) Guardar el Excel en [{out}]\n   (Enter para aceptar, o escribe/arrastra otra carpeta o nombre): ").strip()
+    if o and parse_dropped(o):
         out = Path(parse_dropped(o)[0])
     print()
     try:
@@ -634,13 +767,15 @@ button.sec{background:#e9e9e6;color:#111}button:disabled{opacity:.4;cursor:defau
 .seg{display:inline-flex;border:1px solid #111;border-radius:9px;overflow:hidden}
 .seg button{border-radius:0;background:#fff;color:#111;padding:8px 14px}.seg button.on{background:#111;color:#fff}
 .pills{display:flex;gap:6px;flex-wrap:wrap}.pills label{border:1px solid var(--line);border-radius:20px;padding:5px 12px;cursor:pointer;font-size:14px;user-select:none}
-.pills label input{display:none}.pills label:has(input:checked){background:#111;color:#fff;border-color:#111}
+.pills label input{display:none}.pills label.on{background:#111;color:#fff;border-color:#111}
+.gone{background:#fdecea;border-color:#e6b0aa}
 .bar{height:8px;background:#eee;border-radius:4px;overflow:hidden;flex:1;min-width:160px}.bar>i{display:block;height:100%;width:0;background:#111;transition:.2s}
 .nota{font-weight:700}.rev{color:var(--warn);font-size:13px}.info{font-size:13px;background:#f4f4f1;border-radius:8px;padding:8px 12px;margin-top:12px}
 [hidden]{display:none!important}
 </style></head><body>
 <header><h1>Corrector de hojas de respuestas</h1><small>v__V__ · todo se procesa en este ordenador</small></header>
 <main>
+<section class="gone" id="gone" hidden><h2>El corrector se ha cerrado</h2><p class="hint" style="margin:0">Esta página ya no está conectada al programa (se cierra solo poco después de cerrar la pestaña, o si el ordenador se suspende). Vuelve a abrirlo con el acceso directo <b>Corrector Hoja de Burbujas</b> del Escritorio (o con <code>corregir.sh</code> / <code>Corregir.bat</code>). Los archivos que habías subido hay que volver a arrastrarlos.</p></section>
 <section><h2>¿Cómo has escaneado?</h2>
 <p class="hint">Puedes pasar la clave en un archivo aparte o escanearlo todo de golpe, con la clave mezclada entre los exámenes.</p>
 <div class="seg"><button id="m1" class="on">Clave y exámenes por separado</button><button id="m2">Todo junto en el mismo escaneo</button></div>
@@ -652,8 +787,8 @@ button.sec{background:#e9e9e6;color:#111}button:disabled{opacity:.4;cursor:defau
 <table id="tk" hidden><thead><tr><th>Archivo</th><th>Modelo</th><th>Preguntas</th><th>Opciones</th><th></th></tr></thead><tbody></tbody></table>
 </section>
 <section id="ss"><h2 id="h2s">2. Exámenes de los alumnos</h2>
-<p class="hint" id="hs">Fotos o PDF escaneados (un PDF puede tener muchas páginas). Puedes arrastrar varios a la vez.</p>
-<div class="drop" id="ds">Arrastra aquí los exámenes o haz clic para elegirlos</div>
+<p class="hint" id="hs">Fotos o PDF escaneados (un PDF puede tener muchas páginas). Puedes arrastrar varios a la vez o una carpeta entera.</p>
+<div class="drop" id="ds">Arrastra aquí los exámenes (archivos o carpeta) o haz clic para elegirlos</div>
 <input type="file" id="fs" multiple accept=".pdf,image/*" hidden>
 <div class="row" style="margin-top:10px"><span id="ls" class="hint" style="margin:0"></span><button class="x" id="cls" hidden>Quitar todos</button></div>
 </section>
@@ -679,49 +814,73 @@ button.sec{background:#e9e9e6;color:#111}button:disabled{opacity:.4;cursor:defau
 <p class="hint" style="text-align:center"><a href="#" id="quit">Cerrar el corrector</a></p>
 </main>
 <script>
-const $=s=>document.querySelector(s);let keys=[],nstud=0,junto=false;
+const $=s=>document.querySelector(s);let keys=[],nstud=0,names=[],junto=false,dead=false;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const num=v=>v==null?'—':Number(v).toLocaleString('es-ES',{maximumFractionDigits:2});
+function gone(){if(dead)return;dead=true;$('#gone').hidden=false;$('#go').disabled=true;window.scrollTo(0,0)}
+async function api(url,opt){try{const r=await fetch(url,opt);return await r.json()}catch(e){try{await fetch('/api/estado')}catch(_){gone()}return {net:true,error:'No hay conexión con el corrector'}}}
+function msg(t,err){$('#st').innerHTML=err?'<span class=err>'+esc(t)+'</span>':esc(t)}
+// carpetas arrastradas: se recorren (Chrome, Edge y Firefox)
+async function entries(items){const out=[];const walk=async en=>{if(!en)return;if(en.isFile){out.push(await new Promise((ok,ko)=>en.file(ok,ko)))}
+ else if(en.isDirectory&&!/_revision$/.test(en.name)){const rd=en.createReader();let b;do{b=await new Promise((ok,ko)=>rd.readEntries(ok,ko));for(const x of b)await walk(x)}while(b.length)}};
+ for(const en of items)await walk(en);return out}
 function zone(dz,inp,role){dz.onclick=()=>inp.click();inp.onchange=()=>{up([...inp.files],role);inp.value=''};
  dz.ondragover=e=>{e.preventDefault();dz.classList.add('over')};dz.ondragleave=()=>dz.classList.remove('over');
- dz.ondrop=e=>{e.preventDefault();dz.classList.remove('over');up([...e.dataTransfer.files],role)}}
-async function up(files,role){for(const f of files){
- $('#st').textContent='Subiendo '+f.name+'…';
- const r=await fetch('/api/subir?rol='+role+'&nombre='+encodeURIComponent(f.name),{method:'POST',body:f});
- const j=await r.json();if(role=='clave')keys.push(j);else nstud=j.total;}
- $('#st').textContent='';draw()}
+ dz.ondrop=async e=>{e.preventDefault();dz.classList.remove('over');let fs=[...e.dataTransfer.files];
+  const it=[...(e.dataTransfer.items||[])].map(i=>i.webkitGetAsEntry&&i.webkitGetAsEntry()).filter(Boolean);
+  if(it.some(x=>x.isDirectory)){try{fs=await entries(it)}catch(_){}}
+  up(fs,role)}}
+async function up(files,role){await ready;if(dead)return;const errs=[];let i=0;
+ if(role!='clave')files=files.filter(f=>!/^(\.|~\$|thumbs\.db$|desktop\.ini$)/i.test(f.name));
+ for(const f of files){i++;
+ msg('Subiendo '+(files.length>1?i+' de '+files.length+': ':'')+f.name+'…');
+ const j=await api('/api/subir?rol='+role+'&nombre='+encodeURIComponent(f.name),{method:'POST',body:f});if(dead)return;if(j.net){errs.push(f.name+': no se ha podido leer (¿es una carpeta?)');continue}
+ if(role=='clave'){if(j.claves)keys.push(...j.claves);else errs.push(f.name+': '+(j.error||'error'))}
+ else{if(j.error)errs.push(j.error);if(j.total!=null){nstud=j.total;names=j.nombres||[]}}}
+ msg(errs.join(' · '),true);if(!errs.length)msg('');draw()}
 function mode(j){junto=j;$('#m1').classList.toggle('on',!j);$('#m2').classList.toggle('on',j);$('#sk').hidden=j;
  $('#h2s').textContent=j?'1. Escaneo con la clave y los exámenes':'2. Exámenes de los alumnos';
  $('#h2c').textContent=j?'2. Corregir':'3. Corregir';
- $('#hs').textContent=j?'Arrastra todo junto. La clave tiene que ser una hoja SIN número (sin QR) y puede ir en cualquier página; si hay varios modelos, una clave por modelo con su MODELO marcado. Los exámenes, en hojas numeradas.':'Fotos o PDF escaneados (un PDF puede tener muchas páginas). Puedes arrastrar varios a la vez.';
- $('#ds').textContent=j?'Arrastra aquí el escaneo completo (clave + exámenes) o haz clic para elegirlo':'Arrastra aquí los exámenes o haz clic para elegirlos';draw()}
+ $('#hs').textContent=j?'Arrastra todo junto. La clave tiene que ser una hoja SIN número (sin QR) y puede ir en cualquier página; si hay varios modelos, una clave por modelo con su MODELO marcado. Los exámenes, en hojas numeradas.':'Fotos o PDF escaneados (un PDF puede tener muchas páginas). Puedes arrastrar varios a la vez o una carpeta entera.';
+ $('#ds').textContent=j?'Arrastra aquí el escaneo completo (clave + exámenes) o haz clic para elegirlo':'Arrastra aquí los exámenes (archivos o carpeta) o haz clic para elegirlos';draw()}
 $('#m1').onclick=()=>mode(false);$('#m2').onclick=()=>mode(true);
-function pen(){const v=document.querySelector('input[name=p]:checked').value;return v=='otro'?$('#pother').value:v}
-document.querySelectorAll('input[name=p]').forEach(r=>r.onchange=()=>{const o=r.value=='otro'&&r.checked;$('#potherBox').hidden=!o;if(o)$('#pother').focus()});
+function pen(){const v=document.querySelector('input[name=p]:checked').value;return v=='otro'?$('#pother').value.trim():v}
+function pills(){document.querySelectorAll('#pen label').forEach(l=>l.classList.toggle('on',l.querySelector('input').checked))}
+document.querySelectorAll('input[name=p]').forEach(r=>r.onchange=()=>{pills();const o=r.value=='otro'&&r.checked;$('#potherBox').hidden=!o;if(o)$('#pother').focus()});pills();
 function draw(){const tb=$('#tk tbody');tb.innerHTML='';$('#tk').hidden=!keys.length;
  keys.forEach((k,i)=>{const tr=document.createElement('tr');
   const sel=`<select data-i="${i}">`+['','A','B','C','D'].map(m=>`<option value="${m}" ${k.modelo==m?'selected':''}>${m||'Único / sin modelo'}</option>`).join('')+'</select>';
-  tr.innerHTML=`<td>${k.archivo}</td><td>${k.error?'':sel}</td><td>${k.error?'<span class=err>'+k.error+'</span>':k.preguntas}</td><td>${k.opciones||''}</td><td><button class="x" data-d="${i}">✕</button></td>`;tb.appendChild(tr)});
+  tr.innerHTML=`<td>${esc(k.archivo)}</td><td>${k.error?'':sel}</td><td>${k.error?'<span class=err>'+esc(k.error)+'</span>':k.preguntas}</td><td>${k.opciones||''}</td><td><button class="x" data-d="${i}" title="Quitar">✕</button></td>`;tb.appendChild(tr)});
  tb.querySelectorAll('select').forEach(s=>s.onchange=()=>keys[s.dataset.i].modelo=s.value);
- tb.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{const k=keys.splice(b.dataset.d,1)[0];await fetch('/api/borrar?id='+k.id,{method:'POST'});draw()});
- $('#ls').textContent=nstud?nstud+' archivo(s) cargados':'';$('#cls').hidden=!nstud;
- $('#go').disabled=!(nstud&&(junto||keys.some(k=>!k.error)))}
-$('#cls').onclick=async()=>{await fetch('/api/borrar?rol=alumno',{method:'POST'});nstud=0;draw()};
-$('#go').onclick=async()=>{$('#go').disabled=true;$('#res').hidden=true;$('#st').textContent='';
- const body={junto,claves:keys.filter(k=>!k.error).map(k=>({id:k.id,modelo:k.modelo})),penalizacion:pen()};
- const r=await fetch('/api/corregir',{method:'POST',body:JSON.stringify(body)});const j=await r.json();
- if(j.error){$('#st').innerHTML='<span class=err>'+j.error+'</span>';$('#go').disabled=false;return}
- const t=setInterval(async()=>{const e=await (await fetch('/api/estado')).json();
-  $('#pb').style.width=(e.total?100*e.hecho/e.total:0)+'%';$('#st').textContent=e.total?'Leyendo hoja '+e.hecho+' de '+e.total:'';
-  if(e.error){clearInterval(t);$('#st').innerHTML='<span class=err>'+e.error+'</span>'+(e.claves&&e.claves.length?'<br>Claves encontradas: '+e.claves.join(' · '):'');$('#go').disabled=false}
+ tb.querySelectorAll('[data-d]').forEach(b=>b.onclick=async()=>{const k=keys.splice(b.dataset.d,1)[0];await api('/api/borrar?id='+encodeURIComponent(k.id),{method:'POST'});draw()});
+ $('#ls').textContent=nstud?nstud+' archivo(s) cargado(s): '+names.slice(0,6).join(', ')+(names.length>6?' y '+(names.length-6)+' más':''):'';$('#cls').hidden=!nstud;
+ $('#go').disabled=dead||!(nstud&&(junto||keys.some(k=>!k.error)))}
+$('#cls').onclick=async()=>{await api('/api/borrar?rol=alumno',{method:'POST'});nstud=0;names=[];draw()};
+$('#go').onclick=async()=>{const p=pen();if(p===''){msg('Escribe cuánto resta cada fallo en «Otro…» (por ejemplo 0,2 o 1/5).',true);$('#pother').focus();return}
+ $('#go').disabled=true;$('#res').hidden=true;msg('');$('#pb').style.width=0;
+ const body={junto,claves:keys.filter(k=>!k.error).map(k=>({id:k.id,modelo:k.modelo})),penalizacion:p};
+ const j=await api('/api/corregir',{method:'POST',body:JSON.stringify(body)});if(dead)return;
+ if(j.error){msg(j.error,true);$('#go').disabled=false;return}
+ const t=setInterval(async()=>{const e=await api('/api/estado');if(e.net){clearInterval(t);return}
+  $('#pb').style.width=(e.total?100*e.hecho/e.total:0)+'%';$('#st').textContent=e.total?'Leyendo hoja '+e.hecho+' de '+e.total:'Preparando…';
+  if(e.error){clearInterval(t);$('#st').innerHTML='<span class=err>'+esc(e.error)+'</span>'+(e.claves&&e.claves.length?'<br>Claves encontradas: '+e.claves.map(esc).join(' · '):'');$('#go').disabled=false}
   if(e.fin){clearInterval(t);show(e);$('#go').disabled=false}},400)}
 function show(e){const tb=$('#tr tbody');tb.innerHTML='';e.filas.forEach(r=>{const tr=document.createElement('tr');
- tr.innerHTML=`<td>${r.hoja??'—'}</td><td>${r.modelo||'—'}</td><td>${r.nia||''}</td><td>${r.aciertos??''}</td><td>${r.fallos??''}</td><td>${r.blanco??''}</td><td class=nota>${r.nota??'—'}</td><td class=rev>${r.revisar}</td>`;tb.appendChild(tr)});
- $('#kinfo').innerHTML=(e.claves&&e.claves.length?'<b>Claves encontradas en el escaneo:</b><br>'+e.claves.join('<br>')+'<br>':'')+'<b>Penalización:</b> '+e.penalizacion;
+ tr.innerHTML=`<td>${r.hoja??'—'}</td><td>${esc(r.modelo)||'—'}</td><td>${esc(r.nia)}</td><td>${r.aciertos??''}</td><td>${r.fallos??''}</td><td>${r.blanco??''}</td><td class=nota>${num(r.nota)}</td><td class=rev>${r.hoja==null&&r.revisar?'<b>'+esc(r.archivo)+'</b>: ':''}${esc(r.revisar)}</td>`;tb.appendChild(tr)});
+ const n=e.filas.length,nr=e.filas.filter(r=>r.revisar).length,ns=e.filas.filter(r=>r.nota!=null);
+ const media=ns.length?ns.reduce((a,r)=>a+r.nota,0)/ns.length:null;
+ $('#kinfo').innerHTML='<b>'+n+' hoja(s) corregida(s)</b>'+(media!=null?' · nota media '+num(media):'')+(nr?' · <span class=rev>'+nr+' para revisar</span>':'')+'<br>'+
+  (e.claves&&e.claves.length?'<b>Claves encontradas en el escaneo:</b><br>'+e.claves.map(esc).join('<br>')+'<br>':'')+'<b>Penalización:</b> '+esc(e.penalizacion);
  $('#dx').href='/descargar/resultados_test.xlsx';$('#dz').href='/descargar/revision.zip';$('#res').hidden=false;$('#st').textContent='Terminado'}
-$('#reset').onclick=async()=>{await fetch('/api/reiniciar',{method:'POST'});keys=[];nstud=0;$('#res').hidden=true;$('#pb').style.width=0;$('#st').textContent='';draw()}
-$('#quit').onclick=async e=>{e.preventDefault();await fetch('/api/salir',{method:'POST'});document.body.innerHTML='<main><section><h2>Corrector cerrado</h2><p class=hint>Ya puedes cerrar esta pestaña.</p></section></main>'}
+$('#reset').onclick=async()=>{const j=await api('/api/reiniciar',{method:'POST'});if(dead)return;if(j.error){msg(j.error,true);return}keys=[];nstud=0;names=[];$('#res').hidden=true;$('#pb').style.width=0;msg('');draw()}
+$('#quit').onclick=async e=>{e.preventDefault();dead=true;try{await fetch('/api/salir',{method:'POST'})}catch(_){}document.body.innerHTML='<main><section><h2>Corrector cerrado</h2><p class=hint>Ya puedes cerrar esta pestaña.</p></section></main>'}
+// página nueva o recargada = empezar de cero (si no, se corregían también archivos subidos antes y ya invisibles)
+const ready=api('/api/reiniciar',{method:'POST'});
 zone($('#dk'),$('#fk'),'clave');zone($('#ds'),$('#fs'),'alumno');
-const beat=()=>fetch('/api/latido',{method:'POST'}).catch(()=>{});beat();setInterval(beat,20000);
+const beat=()=>{if(!dead)fetch('/api/latido',{method:'POST'}).catch(gone)};beat();setInterval(beat,20000);
 addEventListener('pagehide',()=>navigator.sendBeacon('/api/adios'));
+// evita que un archivo soltado fuera de los recuadros abra el PDF en la pestaña y se pierda todo
+addEventListener('dragover',e=>e.preventDefault());addEventListener('drop',e=>e.preventDefault());
 </script></body></html>"""
 
 
@@ -746,13 +905,25 @@ class Session:
         p = folder / safe                                  # conserva el nombre original
         p.write_bytes(data)
         if role == "clave":
-            info = read_key(self.reader, p)
-            info["archivo"] = name
-            self.keys[str(self.n)] = info
-            return {"id": str(self.n), "archivo": name, "modelo": info["modelo"], "preguntas": len(info["clave"]),
-                    "opciones": info["opciones"], "error": info["error"]}
+            out = []
+            for j, info in enumerate(read_keys(self.reader, p)):
+                kid = f"{self.n}" if j == 0 else f"{self.n}.{j}"
+                if info["archivo"] == safe:
+                    info["archivo"] = name
+                elif info["archivo"].startswith(safe + " "):        # "nombre.pdf p2"
+                    info["archivo"] = name + info["archivo"][len(safe):]
+                self.keys[kid] = info
+                out.append({"id": kid, "archivo": info["archivo"], "modelo": info["modelo"],
+                            "preguntas": len(info["clave"]), "opciones": info["opciones"], "error": info["error"]})
+            return {"claves": out}
+        if p.suffix.lower() not in ALL_EXT:
+            p.unlink(missing_ok=True)
+            return {"error": f"{name}: {FORMATO_NO}", "total": len(self.students), "nombres": self.names()}
         self.students.append(p)
-        return {"id": str(self.n), "total": len(self.students)}
+        return {"id": str(self.n), "total": len(self.students), "nombres": self.names()}
+
+    def names(self):
+        return [f.name for f in self.students]
 
     def start(self, chosen, penalty, mixed=False):
         keys = None
@@ -789,7 +960,7 @@ class Session:
                         z.write(f, f.name)
                 rows.sort(key=lambda r: (r["hoja"] is None, r["hoja"] or 0, r["archivo"]))
                 self.state["filas"] = [{c: r[c] for c in ("hoja", "modelo", "nia", "aciertos", "fallos", "blanco",
-                                                          "nota")} | {"revisar": "; ".join(r["revisar"])}
+                                                          "nota", "archivo")} | {"revisar": "; ".join(r["revisar"])}
                                        for r in rows]
                 self.state["fin"] = True
             except Exception as e:                       # noqa: BLE001
@@ -803,7 +974,7 @@ class Session:
         return bool(w and w.is_alive())
 
 
-def web(open_browser=True, auto_close=False):
+def web(open_browser=True, auto_close=False, port=0):
     """auto_close: se cierra solo cuando se cierra la pestaña (para el acceso directo sin consola)."""
     import time
     import webbrowser
@@ -841,8 +1012,10 @@ def web(open_browser=True, auto_close=False):
                 if f.exists():
                     ctype = ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                              if f.suffix == ".xlsx" else "application/zip")
+                    stamp = time.strftime("%Y-%m-%d_%H%M", time.localtime(f.stat().st_mtime))
+                    nice = f"{f.stem}_{stamp}{f.suffix}"       # no se pisan en Descargas al corregir varios grupos
                     return self.send(200, f.read_bytes(), ctype,
-                                     {"Content-Disposition": f'attachment; filename="{f.name}"'})
+                                     {"Content-Disposition": f'attachment; filename="{nice}"'})
             self.send(404, {"error": "no encontrado"})
 
         def do_POST(self):
@@ -858,10 +1031,14 @@ def web(open_browser=True, auto_close=False):
                         S.students.clear()
                     return self.send(200, {"ok": True})
                 if u.path == "/api/corregir":
+                    if S.busy:
+                        return self.send(200, {"error": "Ya hay una corrección en marcha."})
                     b = json.loads(data or b"{}")
                     S.start(b.get("claves", []), parse_penalty(b.get("penalizacion", 0)), bool(b.get("junto")))
                     return self.send(200, {"ok": True})
                 if u.path == "/api/reiniciar":
+                    if S.busy:
+                        return self.send(200, {"error": "Espera a que termine la corrección."})
                     S.reset()
                     return self.send(200, {"ok": True})
                 if u.path == "/api/latido":
@@ -878,7 +1055,7 @@ def web(open_browser=True, auto_close=False):
                 return self.send(200, {"error": str(e)})
             self.send(404, {"error": "no encontrado"})
 
-    srv = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     url = f"http://127.0.0.1:{srv.server_address[1]}/"
     print(f"Corrector OMR v{VERSION} en marcha: {url}")
     print("Si no se abre solo, copia esa dirección en el navegador. Para terminar, cierra desde la página o pulsa Ctrl+C.")
@@ -923,17 +1100,25 @@ def main():
     ap.add_argument("--consola", action="store_true", help="modo consola: arrastrar archivos al terminal")
     ap.add_argument("--sin-navegador", action="store_true", help="no abrir el navegador automáticamente")
     ap.add_argument("--auto-cerrar", action="store_true", help="terminar solo al cerrar la pestaña del navegador")
-    a = ap.parse_args()
+    ap.add_argument("--puerto", type=int, default=0, help="puerto de la página local (por defecto, uno libre)")
+    a, extra = ap.parse_known_args()
+    if extra:
+        ap.error("no entiendo " + " ".join(extra) + ". Para corregir archivos indica --claves y --alumnos "
+                 "(o --todo si la clave va mezclada); sin nada se abre la ventana en el navegador")
     if a.consola:
         return console()
-    pen = parse_penalty(a.penalizacion)
-    if a.todo:
-        return run_batch([], expand_inputs(a.todo + (a.alumnos or [])), a.salida, pen, mixed=True)
-    if a.claves or a.alumnos:
-        if not (a.claves and a.alumnos):
-            ap.error("indica --claves y --alumnos (o --todo si van juntos)")
-        return run_batch(expand_inputs(a.claves), expand_inputs(a.alumnos), a.salida, pen)
-    web(open_browser=not a.sin_navegador, auto_close=a.auto_cerrar)
+    try:
+        pen = parse_penalty(a.penalizacion)
+        if a.todo:
+            return run_batch([], expand_inputs(a.todo + (a.alumnos or []), log=print), a.salida, pen, mixed=True)
+        if a.claves or a.alumnos:
+            if not (a.claves and a.alumnos):
+                ap.error("indica --claves y --alumnos (o --todo si van juntos)")
+            return run_batch(expand_inputs(a.claves, log=print), expand_inputs(a.alumnos, log=print), a.salida, pen)
+    except (ValueError, OSError) as e:
+        print(f"\nERROR: {e}", file=sys.stderr)
+        sys.exit(1)
+    web(open_browser=not a.sin_navegador, auto_close=a.auto_cerrar, port=a.puerto)
 
 
 if __name__ == "__main__":
