@@ -35,18 +35,19 @@ TEXTS = {
         "module": "MÓDULO / ASIGNATURA", "group": "GRUPO / CURSO", "date": "FECHA",
         "instr": "INSTRUCCIONES",
         "lines": [
-            "1. Puedes usar bolígrafo negro/azul o lápiz HB/2B.",
-            "2. No dobles ni arrugues la hoja.",
-            "3. No escribas fuera de los espacios indicados.",
-            "4. Rellena todos los datos correctamente.",
-            "5. Rellena las burbujas según se indica:",
+            "1. Usa bolígrafo negro o azul oscuro, o lápiz 2B.",
+            "2. No dobles la hoja ni escribas fuera de los espacios.",
+            "3. Contesta de la 1 a la ______ y marca tu MODELO si lo hay.",
+            "4. NIA y código de examen: solo si te los pide tu profesor/a.",
+            "5. Rellena la burbuja entera; si la rodeas, no se lee:",
         ],
         "ok": "CORRECTO", "bad": "INCORRECTO",
         "cap1": "Respuesta: B", "cap2": "Corregida: C",
         "note": "Las marcas incorrectas pueden no leerse y contar como pregunta en blanco.",
-        "code": "CÓDIGO DE EXAMEN", "nia": "NIA · Nº DE IDENTIFICACIÓN ALUMNO/A",
+        "code": "CÓDIGO DE EXAMEN", "nia": "NIA · Nº DE IDENTIFICACIÓN DEL ALUMNO/A",
         "model": "MODELO", "answers": "RESPUESTAS", "grade": "NOTA",
         "footer": "Plantilla OMR v{v} · A4 · 80 × {n} opciones",
+        "code_hint": "Nº de hoja en código: no escribas en esta zona",
     },
     "va": {
         "title": "FULL DE RESPOSTES",
@@ -57,18 +58,19 @@ TEXTS = {
         "module": "MÒDUL / ASSIGNATURA", "group": "GRUP / CURS", "date": "DATA",
         "instr": "INSTRUCCIONS",
         "lines": [
-            "1. Pots utilitzar bolígraf negre/blau o llapis HB/2B.",
-            "2. No doblegues ni arrugues el full.",
-            "3. No escrigues fora dels espais indicats.",
-            "4. Emplena totes les dades correctament.",
-            "5. Emplena les bombolles com s'indica:",
+            "1. Usa bolígraf negre o blau fosc, o llapis 2B.",
+            "2. No doblegues el full ni escrigues fora dels espais.",
+            "3. Respon de la 1 a la ______ i marca el teu MODEL si n'hi ha.",
+            "4. NIA i codi d'examen: només si t'ho demana el professor/a.",
+            "5. Emplena la bombolla sencera; si l'encercles, no es llig:",
         ],
         "ok": "CORRECTE", "bad": "INCORRECTE",
         "cap1": "Resposta: B", "cap2": "Corregida: C",
         "note": "Les marques incorrectes poden no llegir-se i comptar com a pregunta en blanc.",
-        "code": "CODI D'EXAMEN", "nia": "NIA · NÚM. D'IDENTIFICACIÓ ALUMNE/A",
+        "code": "CODI D'EXAMEN", "nia": "NIA · NÚM. D'IDENTIFICACIÓ DE L'ALUMNE/A",
         "model": "MODEL", "answers": "RESPOSTES", "grade": "NOTA",
         "footer": "Plantilla OMR v{v} · A4 · 80 × {n} opcions",
+        "code_hint": "Núm. de full en codi: no escrigues en aquesta zona",
     },
 }
 
@@ -392,14 +394,46 @@ def draw_page(c, T, opts, sheet_no, layout):
         from reportlab.graphics import renderPDF
         from reportlab.graphics.barcode.qr import QrCodeWidget
         from reportlab.graphics.shapes import Drawing
-        qs = 14
-        qr = QrCodeWidget(qr_text(nopts, sheet_no), barLevel="M", barBorder=2)
+        qs = 15.5                         # el borde blanco del QR (2 módulos) va incluido
+        qr = QrCodeWidget(qr_text(nopts, sheet_no), barLevel="H", barBorder=2)
         x1, y1, x2, y2 = qr.getBounds()
         d = Drawing(M(qs), M(qs), transform=[M(qs) / (x2 - x1), 0, 0, M(qs) / (y2 - y1), 0, 0])
         d.add(qr)
-        renderPDF.draw(d, c, M(105 - qs / 2), M(8))
+        renderPDF.draw(d, c, M(105 - qs / 2), M(297 - 289.5))
+        # nº de hoja también en bloques gruesos: se lee aunque la foto salga movida o el QR esté tapado
+        nc = NUM_CODE
+        bits = num_code_bits(sheet_no)
+        c.setStrokeColor(GRAY)
+        c.setLineWidth(0.3)
+        for i, bit in enumerate(bits):
+            x = nc["x0"] + i * nc["pitch"]
+            c.setFillColor(black)
+            c.rect(M(x), M(297 - nc["y"] - nc["h"] / 2), M(nc["w"]), M(nc["h"]), stroke=0 if bit else 1, fill=bit)
+        c.setFillColor(GRAY)
+        c.setFont("Helvetica", 5)
+        c.drawString(M(nc["x0"]), M(297 - nc["y"] - nc["h"] / 2 - 2.6), T["code_hint"])
     layout["qr"] = [105 - 9, 297 - 24, 18, 18]
+    layout["num_code"] = NUM_CODE
     c.showPage()
+
+
+NUM_CODE = {"x0": 23.5, "y": 281.5, "pitch": 4.3, "w": 3.4, "h": 6.0, "n": 16}
+
+
+def crc4(bits):
+    """CRC-4 (x^4 + x + 1) de una lista de bits."""
+    crc = 0
+    for b in bits:
+        fb = ((crc >> 3) & 1) ^ b
+        crc = ((crc << 1) & 0xF) ^ (0x3 if fb else 0)
+    return crc
+
+
+def num_code_bits(n):
+    """16 bloques: 1 de guarda, 10 bits del nº de hoja, 4 de comprobación (CRC-4), 1 de guarda."""
+    data = [(n >> (9 - i)) & 1 for i in range(10)]
+    c = crc4(data)
+    return [1] + data + [(c >> (3 - i)) & 1 for i in range(4)] + [1]
 
 
 def qr_text(nopts, sheet_no):

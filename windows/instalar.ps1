@@ -1,6 +1,6 @@
 ﻿#requires -version 5.1
 <#
-  Instalador del "Corrector Hoja de Burbujas" para Windows (v1.4)
+  Instalador del "Corrector Hoja de Burbujas" para Windows (v1.5)
 
   - Busca un Python 3.10–3.13 de 64 bits; si no hay, instala Python 3.13 solo para este usuario
     (con winget o, si no está, descargándolo de python.org). No necesita permisos de administrador.
@@ -13,9 +13,12 @@
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
+# Python debe escribir en UTF-8 para que las rutas con tildes o ñ (C:\Users\José...) lleguen bien a PowerShell
+$env:PYTHONIOENCODING = 'utf-8'
+$env:PYTHONUTF8 = '1'
 
 $AppName  = 'Corrector Hoja de Burbujas'
-$Version  = '1.4'
+$Version  = '1.5'
 $Src      = Split-Path -Parent $PSScriptRoot
 $App      = Join-Path $env:LOCALAPPDATA 'CorrectorHojaBurbujas'
 $Log      = Join-Path $env:TEMP 'CorrectorHojaBurbujas_instalacion.log'
@@ -35,8 +38,10 @@ function Fallo($texto) {
     Write-Host "  Si no lo puedes resolver, envía ese archivo a quien te pasó el programa."
     try { Stop-Transcript | Out-Null } catch {}
     Read-Host '  Pulsa Enter para cerrar'
-    exit 1
+    exit 2                                  # 2 = fallo ya explicado (Instalar_Windows.bat no repite el aviso)
 }
+# Cualquier error no previsto: mensaje y ventana abierta (sin esto la ventana se cerraba de golpe)
+trap { Fallo "error inesperado: $($_.Exception.Message)" }
 
 # ---------------------------------------------------------------- Python
 function Get-PyInfo($exe, $extra) {
@@ -83,6 +88,7 @@ function Install-Python {
     Info 'Descargando Python 3.13 de python.org (unos 28 MB)...'
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        try { [Net.WebRequest]::DefaultWebProxy.Credentials = [Net.CredentialCache]::DefaultNetworkCredentials } catch {}
         Invoke-WebRequest -Uri $PyUrl -OutFile $tmp -UseBasicParsing
     } catch { Fallo "no se ha podido descargar Python ($($_.Exception.Message)). Comprueba la conexión a internet." }
     Info 'Instalando Python (tarda uno o dos minutos)...'
@@ -90,7 +96,10 @@ function Install-Python {
         '/quiet', 'InstallAllUsers=0', 'PrependPath=1', 'Include_launcher=1', 'InstallLauncherAllUsers=0',
         'Include_test=0', 'Include_doc=0', 'Shortcuts=0')
     Remove-Item $tmp -ErrorAction SilentlyContinue
-    if ($proc.ExitCode -ne 0) { Fallo "el instalador de Python terminó con el código $($proc.ExitCode)." }
+    if ($proc.ExitCode -ne 0) {
+        Fallo ("el instalador de Python terminó con el código $($proc.ExitCode). Si es un ordenador del centro, " +
+               'puede que no permita instalar programas: pide al coordinador TIC que instale Python 3.13 (64 bits).')
+    }
     return Find-Python
 }
 
@@ -166,7 +175,9 @@ $pipOk = ($LASTEXITCODE -eq 0)
 & $venvPy -c "import cv2, numpy, openpyxl, pymupdf; cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)" *> $null
 $importOk = ($LASTEXITCODE -eq 0)
 $ErrorActionPreference = 'Stop'
-if (-not $pipOk) {
+if (-not $pipOk -and $importOk) {         # reinstalación sin internet: los componentes que ya había sirven
+    Info 'No he podido actualizar los componentes (¿sin internet?), pero los que ya había funcionan.'
+} elseif (-not $pipOk) {
     Fallo 'no se han podido descargar los componentes. Comprueba la conexión a internet (si estás en la red del centro, prueba desde otra red).'
 }
 if (-not $importOk) { Fallo 'los componentes se han instalado pero no funcionan. Vuelve a ejecutar el instalador.' }

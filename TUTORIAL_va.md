@@ -31,7 +31,7 @@ Hi ha **dos tipus de full** i és important no confondre'ls:
 | Per a qui | Quin arxiu | Com es reconeix | Quants |
 |---|---|---|---|
 | **Tu: la clau** | `Full_respostes_80_ABCD.pdf` | Requadre de número **buit** i **sense QR** baix | 1 (un per model si n'hi ha diversos) |
-| **L'alumnat** | `Fulls_numerats_ABCD_001-030.pdf` | Cada full amb el seu **número** i el seu **QR** | un per alumne + 2 o 3 de reserva |
+| **L'alumnat** | `Fulls_numerats_ABCD_001-030.pdf` | Cada full amb el seu **número**, el seu **QR** i una fila de **blocs negres** baix | un per alumne (millor: el del **seu número de llista**) + 2 o 3 de reserva |
 
 En l'exemple, per a 4 alumnes imprimim 1 full sense número i els fulls numerats **de l'1 al 6**. Si algú s'equivoca, li dones un altre; els que sobren no afecten res.
 
@@ -45,15 +45,20 @@ En el **full sense número**, emplena les respostes correctes de les 20 pregunte
 
 - Les preguntes que deixes en blanc **no compten**: ací, només compten les 20 primeres.
 - Amb un sol model, **no marques res a MODEL**.
-- Si una pregunta té diverses respostes correctes, marca-les totes.
+- Si marques **diverses respostes** en una pregunta de la clau, per defecte l'alumne ha de marcar **exactament les mateixes** per a encertar-la. Si prefereixes que valga **qualsevol d'elles**, canvia-ho en **Más opciones** (pas 8).
+- Totes les preguntes valen el mateix.
 
 ## Pas 3 · L'examen
 
-Reparteix els fulls numerats. Cada alumne escriu el seu nom (o només el NIA, si vols corregir de manera anònima) i emplena les respostes. Per a canviar una resposta, ha de ratllar la marcada amb una **X gran** i emplenar la nova.
+Reparteix els fulls numerats. Cada alumne escriu el seu nom, apunta fins a quina pregunta ha de respondre si li ho dius (instrucció 3 del full) i respon **emplenant la bombolla sencera** (si encercla la lletra o posa un ✓, no es llig bé). Per a canviar una resposta, ha de ratllar la marcada amb una **X gran** i emplenar la nova. Amb llapis, que siga **2B** i ben marcat.
+
+> 💡 **Truc per a passar les notes en un minut:** dona a cada alumne el full amb **el seu número de llista** (l'ordre d'ITACA o d'Aules). El programa identifica cada full pel seu **número** (el nom escrit a mà no el llig). Si a més pegues la teua llista de classe en **Más opciones** (pas 8), veuràs el nom al costat de cada nota i l'Excel eixirà amb els noms i en l'ordre de la teua llista. Si falta algú, la seua fila ix com a **No presentado** i la llista no es descuadra.
+
+El **NIA** i el **codi d'examen** són **opcionals**: si no els uses, digues que els deixen en blanc.
 
 ![Full de l'alumna núm. 1 emplenat](tutorial/ej_alumne_va.png)
 
-> Si corregiràs de manera anònima, apunta quin número de full rep cada alumne.
+> Si no uses el truc del número de llista, apunta quin número de full rep cada alumne.
 
 ## Pas 4 · Obri la versió web al mòbil
 
@@ -88,7 +93,7 @@ Dalt apareix la clau llegida (ací, 20 preguntes i examen únic) i davall la not
 <p align="center"><img src="tutorial/web_04_clave.png" alt="Clau llegida: 20 preguntes" width="380"></p>
 <p align="center"><img src="tutorial/web_05_resultados.png" alt="Notes dels 4 fulls" width="380"></p>
 
-## Pas 8 · Tria la penalització
+## Pas 8 · Tria com es calcula la nota
 
 Tria quant resta cada error. Les notes **es recalculen al moment**; ací, amb **un terç** («Un tercio»), el full 1 passa de 9 a 8,67:
 
@@ -103,13 +108,33 @@ Tria quant resta cada error. Les notes **es recalculen al moment**; ací, amb **
 | **Un cuarto** | el més habitual amb 5 opcions (A–E) |
 | **Otro…** | escriu tu quant resta, en positiu: `0,2` o `1/5` |
 
+Davall, en **Más opciones**, pots canviar:
+
+- **Nota sobre:** 10 per defecte; posa 100, 20… si avalues sobre una altra nota.
+- **Redondeo:** sense arredonir, a 1 decimal, a quarts, a mitjos punts o a enters.
+- **Si una pregunta té diverses correctes:** que calga marcar exactament eixes o que valga qualsevol d'elles.
+- **Lista de clase:** pega els noms, un per línia, en l'ordre dels números de full (copia'ls d'ITACA o d'Aules). Cada nota apareix amb el seu nom, i l'Excel també.
+
+<p align="center"><img src="tutorial/web_10_mas_opciones.png" alt="Más opciones amb la llista de classe pegada" width="380"></p>
+<p align="center"><img src="tutorial/web_11_resultados_nombres.png" alt="Notes amb el nom de cada alumne" width="380"></p>
+
 ## Pas 9 · Revisa un full
 
 Toca un full de la llista per a veure'l amb les marques en colors: **verd** bé, **roig** malament, **groc** la correcta que no va marcar, **gris** ratllada i **taronja** dubtosa. Les dades personals ixen tapades.
 
 <p align="center"><img src="tutorial/web_07_revision.png" alt="Revisió del full 3" width="320"></p>
 
-Si un full apareix amb **⚠ revisar** (ratllades, marques fluixes, model sense marcar…), comprova'l ací abans de donar la nota per bona.
+Si un full apareix amb **⚠ revisar** (ratllades, marques fluixes, lletres encerclades, model sense marcar…), comprova'l ací abans de donar la nota per bona. Per a les preguntes dubtoses apareixen uns botons **A B C D / En blanco**: mira la imatge, toca la resposta que val i la nota es recalcula sola (en l'Excel queda anotat com a *corregidas a mano*).
+
+Davall també pots corregir:
+
+- **Qualsevol altra pregunta:** escriu el seu número en **Corregir otra pregunta** i prem **Corregir**; apareixen els seus botons.
+- **El número de full**, si no s'ha pogut llegir el QR.
+- **El model**, si l'alumne no el va marcar o en va marcar un d'equivocat.
+
+<p align="center"><img src="tutorial/web_12_corregir.png" alt="Corregir a mà preguntes, número de full i model" width="320"></p>
+
+La imatge de cada full es guarda al mòbil: encara que recarregues la pàgina o tanques el navegador, podràs continuar revisant-la.
 
 ## Pas 10 · Descarrega l'Excel
 
@@ -120,17 +145,22 @@ Baix tens **⬇ Excel** per a descarregar-lo i **Compartir** per a enviar-lo per
 ![Excel de resultats de l'exemple](tutorial/web_09_excel.png)
 
 - Una fila per full, ordenada per **número de full**.
-- La columna **Alumno/a** està buida perquè hi pegues la teua llista (número de full → alumne).
+- Si falta algun número, ix la seua fila com a **No presentado**: així pots copiar la columna **Nota** i pegar-la al costat de la teua llista sense que es descuadre.
+- La columna **Alumno/a** ix amb els noms si vas pegar la llista de classe; si no, està buida perquè hi pegues la teua llista.
+- Un full **sense cap resposta** ix amb un 0 i l'avís *hoja en blanco (¿no presentado?)*, i no compta en la mitjana.
 - Cada pregunta està acolorida: **verd** bé, **roig** malament, **gris** en blanc, **groc** revisar.
 - Les pestanyes **Claves** i **Leyenda** recullen la clau i com es calcula la nota.
+- **Guarda l'Excel:** és la teua prova si hi ha una reclamació (es veu cada resposta de l'alumne i la clau usada).
+- L'Excel té dades personals i notes: guarda'l en el OneDrive o en l'Aules del centre, **no l'envies per WhatsApp** ni el deixes en un Drive personal.
 
-Per a corregir un altre grup, prem **Nueva**. Si tanques el navegador a mitjan correcció, es recupera quan tornes a obrir la pàgina.
+Per a corregir un altre grup, prem **Nueva**. Si tanques el navegador a mitjan correcció, es recupera quan tornes a obrir la pàgina, amb les seues imatges.
 
 ## Si hi ha diversos models d'examen
 
 1. Emplena **una clau per model** (en fulls sense número) i marca en cadascuna la seua bombolla de **MODEL** (A, B, C o D).
 2. L'alumnat marca en el seu full el **MODEL** del seu examen.
 3. Escaneja primer totes les claus i després els exàmens. Cada examen es corregeix amb la clau del seu model.
+4. Si t'oblides d'una clau, els fulls d'eixe model ixen amb l'avís *no hay clave del modelo X* (o *modelo B, pero solo hay clave del modelo A*). Escaneja la clau que falta i es corregeixen sols.
 
 ---
 
@@ -142,7 +172,7 @@ Per a corregir un altre grup, prem **Nueva**. Si tanques el navegador a mitjan c
 
 No cal saber d'informàtica ni ser administrador de l'equip.
 
-1. Descarrega **`CorrectorHojaBurbujas_v1.4_Windows.zip`** des de [Releases](https://github.com/jlcmes/HojasTestBurbujas/releases).
+1. Descarrega **`CorrectorHojaBurbujas_Windows.zip`** des de [Releases](https://github.com/jlcmes/HojasTestBurbujas/releases).
 2. Clic dret sobre el ZIP → **Extrau-ho tot…** → **Extrau**. És important descomprimir-lo: si l'obris sense extraure'l, no funciona.
 3. En la carpeta extreta, fes doble clic en **`Instalar_Windows.bat`**.
    - Si apareix «Windows ha protegit l'equip» (*Windows protegió su PC*), prem **Més informació** i després **Executa igualment**.
@@ -161,15 +191,8 @@ En acabar tindràs a l'Escriptori i al menú Inici l'accés directe **Corrector 
 ## Instal·lar a LliureX, Linux o Mac
 
 1. Descarrega el repositori (**Code → Download ZIP**) i descomprimeix-lo.
-2. En un terminal, dins d'eixa carpeta:
-
-```bash
-pip install -r requirements.txt
-```
-
-A LliureX potser hauràs d'usar `pip3`.
-
-3. Obri el corrector amb doble clic en `corregir.sh` o amb `python3 corrector_omr.py`.
+2. Obri la carpeta i fes doble clic en **`corregir.sh`** (si pregunta, tria **Executar**). També pots obrir un terminal en la carpeta i escriure `sh corregir.sh`.
+3. **La primera vegada** prepara els seus components: tarda uns minuts i necessita internet. No toca el Python del sistema (els guarda en `~/.local/share/corrector-hoja-burbujas`), així que funciona també a LliureX 23 i Ubuntu 24.04, on `pip install` està blocat. Les vegades següents s'obri al moment.
 
 ## Usar el corrector de l'ordinador
 
@@ -188,7 +211,9 @@ S'obri en el navegador (sense internet: la pàgina la servix el teu propi ordina
 
 ![Exàmens carregats](tutorial/08_examenes_cargados.png)
 
-3. Tria la penalització i prem **Corregir**. Després, **Descargar Excel** i, si vols, **Imágenes de revisión** (.zip amb cada full corregit).
+3. Tria la penalització i, si vols, obri **Más opciones** (nota sobre, arredoniment, diverses correctes i llista de classe, igual que al mòbil). Prem **Corregir**. Després, **Descargar Excel** i, si vols, **Imágenes de revisión** (.zip amb cada full corregit).
+
+![Más opciones en el corrector de l'ordinador](tutorial/14_mas_opciones.png)
 
 ![Resultats de la correcció](tutorial/09_resultados.png)
 ![Excel de resultats](tutorial/10_excel.png)
@@ -209,7 +234,10 @@ Quan acabes, tanca la pestanya: el corrector es tanca sol al cap d'un parell de 
 python3 corrector_omr.py --consola                       # et demana que arrossegues els arxius
 python3 corrector_omr.py --claves clau.jpg --alumnos escanejos/ -o notes.xlsx --penalizacion 1/3
 python3 corrector_omr.py --todo escaneig_complet.pdf -o notes.xlsx
+python3 corrector_omr.py --claves clau.jpg --alumnos escanejos/ --lista llista.txt --sobre 10 --redondeo 0.5 --varias cualquiera
 ```
+
+`--lista` admet un TXT o CSV amb un nom per línia, o un Excel (primera columna).
 
 ---
 
@@ -219,11 +247,18 @@ python3 corrector_omr.py --todo escaneig_complet.pdf -o notes.xlsx
 |---|---|
 | L'escàner no detecta el full | Que es vegen **les quatre cantonades negres** dins de la pantalla, amb bona llum i el full pla. Allunya't un poc. |
 | *no se encuentran las marcas de las esquinas* | Repetix la foto o l'escaneig amb les quatre cantonades visibles. |
-| Un examen apareix com a clau | S'ha usat un full sense número per a un alumne. En la revisió, prem **Es un examen**. |
-| *modelo sin marcar* | L'alumne no ha marcat el model: marca'l tu en el seu full i torna a escanejar-lo. |
+| Un examen apareix com a clau | S'ha usat un full sense número per a un alumne. En la revisió, prem **Es un examen** i escriu el seu **Nº de hoja**. (Si l'alumne va emplenar el NIA, el programa ja el tracta com a examen.) |
+| *modelo sin marcar* | L'alumne no ha marcat el model: tria'l en la revisió del seu full (**Modelo**). |
 | *no hay clave del modelo X* / *Hay dos claves del modelo X* | Falta la clau d'eixe model, o dues claus tenen el mateix MODEL marcat. |
 | *ver preguntas …* | Ratllades o marques fluixes: comprova-les en la revisió. |
-| Número de full buit | No s'ha llegit el QR; la nota sí que es calcula. |
+| Número de full buit / *QR no leído* | Els fulls nous porten el número també en la fila de blocs negres, que es llig encara que la foto isca moguda o el QR estiga ratllat; amb els fulls antics (sense blocs) pot passar si el QR està borrós o tapat. La nota sí que es calcula. Al mòbil, escriu el número en la revisió (**Nº de hoja**); a l'ordinador, en la columna de l'Excel. |
+| *hay hojas de los modelos A y B, pero una sola clave sin modelo* | Hi ha exàmens de diversos models i només una clau sense el MODEL marcat. Escaneja la clau de cada model amb la bombolla de MODEL marcada. |
+| *escaneo en blanco y negro* | Repetix l'escaneig **en escala de grisos**: en blanc i negre es perden les marques fluixes. |
+| *modelo B, pero solo hay clave del modelo A* | Falta la clau del model B: escaneja-la i el full es corregeix sol. |
+| *hoja en blanco (¿no presentado?)* | El full no té cap resposta. Si l'alumne no va fer l'examen, lleva'l. |
+| Vull **anul·lar una pregunta** | Toca la clau, escriu el número de la pregunta en **Corregir otra pregunta** i prem **En blanco**: les notes es recalculen sobre una pregunta menys. (A l'ordinador: escaneja una clau igual deixant eixa pregunta en blanc.) |
+| Escaneig amb la fotocopiadora | Escaneja **en escala de grisos** (no en blanc i negre): en blanc i negre es perden les marques amb llapis i amb tinta clara. |
+| Marques amb llapis que ixen en blanc | Demana llapis **2B** ben marcat, o bolígraf negre o blau fosc. Revisa els fulls amb ⚠. |
 | «Windows ha protegit l'equip» | **Més informació → Executa igualment**. |
 | *Falta el archivo…* (instal·lador) | No has descomprimit el ZIP: clic dret → **Extrau-ho tot**. |
 | *No se han podido descargar los componentes* | La xarxa del centre pot bloquejar les descàrregues. Prova en una altra xarxa o usa la versió web. |

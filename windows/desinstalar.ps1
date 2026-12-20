@@ -24,8 +24,12 @@ Remove-Item (Join-Path $escritorio "$AppName.lnk") -Force
 Remove-Item (Join-Path $programas "$AppName.lnk") -Force
 Remove-Item (Join-Path $programas "Desinstalar $AppName.lnk") -Force
 
-# La carpeta se borra cuando termine este script (este archivo está dentro de ella).
-Start-Process -WindowStyle Hidden -FilePath 'cmd.exe' -ArgumentList '/c', "timeout /t 3 /nobreak >nul & rmdir /s /q `"$App`""
+# La carpeta se borra cuando termine este script (este archivo está dentro de ella). Ni este proceso
+# ni el cmd pueden tener la carpeta como directorio actual (el acceso directo arranca dentro de ella),
+# porque Windows no deja borrar una carpeta en uso.
+Set-Location $env:TEMP
+Start-Process -WindowStyle Hidden -WorkingDirectory $env:TEMP -FilePath 'cmd.exe' `
+    -ArgumentList '/c', "timeout /t 5 /nobreak >nul & rmdir /s /q `"$App`""
 
 Write-Host ''
 Write-Host "  $AppName se ha desinstalado." -ForegroundColor Green

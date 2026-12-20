@@ -1,5 +1,5 @@
 /* Service worker: guarda la app para que funcione sin conexión. Cambia VERSION al publicar cambios. */
-const VERSION = 'omr-web-1.4.1';
+const VERSION = 'omr-web-1.5.2';
 const FILES = [
   './', 'index.html', 'app.js', 'omr.js', 'worker.js', 'manifest.webmanifest',
   'layouts/layout_omr_v1.1_4.json', 'layouts/layout_omr_v1.1_5.json',
@@ -7,7 +7,8 @@ const FILES = [
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png',
 ];
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
+  // cache:'reload' = sin pasar por la caché HTTP del navegador: evita guardar archivos viejos en la versión nueva
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k))))
