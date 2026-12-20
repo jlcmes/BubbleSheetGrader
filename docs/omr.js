@@ -14,6 +14,11 @@
   const FILL_ON = 0.45;           // fracción de tinta para considerar marcada
   const FILL_DOUBT = 0.25;        // entre DOUBT y ON: dudosa
   const CROSS_CORNER = 0.30;      // tinta en esquina = trazo de X
+  const INK_LEVEL = 170;          // tinta = más oscuro que el 170/255 (2/3) del papel de alrededor
+  const BG_KERNEL = 17;           // cierre morfológico (a 1/4) para quitar las marcas del fondo: 6,8 mm
+  const ARUCO_MM = 9.0;           // lado de las marcas ArUco
+  const ALIGN_R = 40;             // búsqueda del ajuste fino de cada fila de burbujas: ±4 mm
+  const OUTSIDE_INK = 0.30;       // tinta alrededor de una burbuja vacía (rodeada, ✓...): dudosa
   const MODELS = 'ABCD';
   const REVIEW_SCALE = 0.4;       // tamaño de la imagen de revisión
 
@@ -30,70 +35,194 @@
     const qrDet = new cv.QRCodeDetector();
 
     // ---------------------------------------------------------- ArUco
-    function detectCorners(gray) {
-      const maxSide = Math.max(gray.rows, gray.cols);
-      const scale = Math.min(1, 3500 / maxSide);
-      let src = gray, small = null;
-      if (scale < 1) {
-        small = new cv.Mat();
-        cv.resize(gray, small, new cv.Size(Math.round(gray.cols * scale), Math.round(gray.rows * scale)), 0, 0, cv.INTER_AREA);
-        src = small;
-      }
-      const corners = new cv.MatVector(), ids = new cv.Mat(), rej = new cv.MatVector();
-      detector.detectMarkers(src, corners, ids, rej);
+    // las 4 esquinas (orden ArUco) de la marca k en la hoja, en mm; la esquina k es la exterior
+    function markerMM(k) {
+      const [ox, oy] = base.aruco[k];
+      const x0 = (k === '1' || k === '2') ? ox - ARUCO_MM : ox, y0 = (k === '2' || k === '3') ? oy - ARUCO_MM : oy;
+      return [[x0, y0], [x0 + ARUCO_MM, y0], [x0 + ARUCO_MM, y0 + ARUCO_MM], [x0, y0 + ARUCO_MM]];
+    }
+
+    // {id: 4 esquinas en píxeles}. Si falta alguna, se reintenta a menor tamaño (fotos movidas)
+    function detectCorners(gray, once) {
       const found = {};
-      for (let k = 0; k < ids.data32S.length; k++) {
-        const id = ids.data32S[k];
-        if (id < 0 || id > 3 || !(String(id) in base.aruco)) continue;
-        const d = corners.get(k).data32F;
-        found[id] = { x: d[2 * id] / scale, y: d[2 * id + 1] / scale,       // esquina exterior
-          quad: [0, 1, 2, 3].map(j => [d[2 * j] / scale, d[2 * j + 1] / scale]) };
+      for (const side of (once ? [3500] : [3500, 1600])) {
+        const scale = Math.min(1, side / Math.max(gray.rows, gray.cols));
+        let src = gray, small = null;
+        if (scale < 1) {
+          small = new cv.Mat();
+          cv.resize(gray, small, new cv.Size(Math.round(gray.cols * scale), Math.round(gray.rows * scale)), 0, 0, cv.INTER_AREA);
+          src = small;
+        }
+        const corners = new cv.MatVector(), ids = new cv.Mat(), rej = new cv.MatVector();
+        detector.detectMarkers(src, corners, ids, rej);
+        for (let k = 0; k < ids.data32S.length; k++) {
+          const id = String(ids.data32S[k]);
+          if (!(id in base.aruco) || id in found) continue;
+          const d = corners.get(k).data32F;
+          found[id] = [0, 1, 2, 3].map(j => [d[2 * j] / scale, d[2 * j + 1] / scale]);
+        }
+        corners.delete(); ids.delete(); rej.delete();
+        if (small) small.delete();
+        if (Object.keys(found).length === 4 || Math.max(gray.rows, gray.cols) <= 1600) break;
       }
-      corners.delete(); ids.delete(); rej.delete();
-      if (small) small.delete();
       return found;
     }
 
     function rectify(gray) {
       const found = detectCorners(gray);
-      const keys = Object.keys(found);
+      const keys = Object.keys(found).sort();
       if (keys.length < 3) {
         return { rect: null, warn: keys.length ? `solo se ven ${keys.length} de las 4 marcas de las esquinas`
           : 'no se encuentran las marcas de las esquinas' };
       }
+      // homografía con las 4 esquinas de cada marca: con 3 marcas sigue corrigiendo la perspectiva
       const src = [], dst = [];
-      for (const k of keys.slice(0, 4)) {
-        src.push(found[k].x, found[k].y);
-        dst.push(base.aruco[k][0] * PPM, base.aruco[k][1] * PPM);
+      for (const k of keys) {
+        found[k].forEach(p => src.push(p[0], p[1]));
+        markerMM(k).forEach(p => dst.push(p[0] * PPM, p[1] * PPM));
       }
-      const rect = new cv.Mat();
       const n = src.length / 2;
       const s = cv.matFromArray(n, 1, cv.CV_32FC2, src), d = cv.matFromArray(n, 1, cv.CV_32FC2, dst);
-      if (n === 4) {
-        const M = cv.getPerspectiveTransform(s, d);
-        cv.warpPerspective(gray, rect, M, new cv.Size(W, H), cv.INTER_AREA, cv.BORDER_CONSTANT, new cv.Scalar(255));
-        M.delete();
-      } else {
-        const M = cv.getAffineTransform(s, d);
-        cv.warpAffine(gray, rect, M, new cv.Size(W, H), cv.INTER_AREA, cv.BORDER_CONSTANT, new cv.Scalar(255));
-        M.delete();
-      }
+      const M = cv.findHomography(s, d, 0);
       s.delete(); d.delete();
-      return { rect, warn: n === 4 ? '' : 'falta una marca de esquina (lectura aproximada)' };
+      if (M.empty()) { M.delete(); return { rect: null, warn: 'no se puede enderezar la hoja' }; }
+      const rect = new cv.Mat();
+      cv.warpPerspective(gray, rect, M, new cv.Size(W, H), cv.INTER_AREA, cv.BORDER_CONSTANT, new cv.Scalar(255));
+      M.delete();
+      return { rect, warn: keys.length === 4 ? '' : 'falta una marca de esquina (leída con las otras tres)' };
     }
 
     // ---------------------------------------------------------- tinta
     function darkMap(rect) {
-      // fondo = desenfoque grande (a 1/4 de tamaño, mucho más rápido), tinta = más oscuro que el fondo
-      const small = new cv.Mat(), bgS = new cv.Mat(), bg = new cv.Mat(), norm = new cv.Mat(), dark = new cv.Mat();
-      cv.resize(rect, small, new cv.Size(Math.round(W / 4), Math.round(H / 4)), 0, 0, cv.INTER_AREA);
-      cv.GaussianBlur(small, bgS, new cv.Size(0, 0), 25 / 4, 25 / 4, cv.BORDER_REPLICATE);
+      // 1 = tinta. El fondo (papel con sus sombras) se estima a 1/4 de tamaño con un cierre morfológico que
+      // borra las burbujas rellenas: así una marca no oscurece su propio fondo y se leen lápiz y tinta clara
+      const small = new cv.Mat(), cl = new cv.Mat(), bgS = new cv.Mat(), bg = new cv.Mat(), norm = new cv.Mat(), dark = new cv.Mat();
+      cv.resize(rect, small, new cv.Size(Math.floor(W / 4), Math.floor(H / 4)), 0, 0, cv.INTER_AREA);
+      const ker = cv.getStructuringElement(cv.MORPH_ELLIPSE, new cv.Size(BG_KERNEL, BG_KERNEL));
+      cv.morphologyEx(small, cl, cv.MORPH_CLOSE, ker);
+      cv.GaussianBlur(cl, bgS, new cv.Size(0, 0), 25 / 4, 25 / 4, cv.BORDER_REPLICATE);
       cv.resize(bgS, bg, new cv.Size(W, H), 0, 0, cv.INTER_LINEAR);
       cv.divide(rect, bg, norm, 255);
-      cv.threshold(norm, dark, 149, 1, cv.THRESH_BINARY_INV);
+      cv.threshold(norm, dark, INK_LEVEL - 1, 1, cv.THRESH_BINARY_INV);
       const data = new Uint8Array(dark.data);
-      small.delete(); bgS.delete(); bg.delete(); norm.delete(); dark.delete();
+      small.delete(); cl.delete(); ker.delete(); bgS.delete(); bg.delete(); norm.delete(); dark.delete();
       return data;
+    }
+
+    // ---------------------------------------------------------- ajuste fino (hoja curvada o arrugada)
+    const COS = [], SIN = [];
+    for (let k = 0; k < 24; k++) { const t = k * (2 * Math.PI / 24); COS.push(Math.cos(t)); SIN.push(Math.sin(t)); }
+
+    function dilate3(dark) {
+      const m = new cv.Mat(H, W, cv.CV_8UC1), d = new cv.Mat(), k = cv.Mat.ones(3, 3, cv.CV_8U);
+      m.data.set(dark);
+      cv.dilate(m, d, k);
+      const dil = new Uint8Array(d.data);
+      m.delete(); d.delete(); k.delete();
+      return dil;
+    }
+
+    // puntos del contorno impreso de la burbuja y de un anillo exterior (a 1,4 mm), en píxeles enteros
+    function ring(cx, cy, w, h) {
+      const a = w / 2 * PPM, b = h / 2 * PPM, a2 = a + 1.4 * PPM, b2 = b + 1.4 * PPM;
+      const r = { xs: [], ys: [], xo: [], yo: [] };
+      for (let k = 0; k < 24; k++) {
+        r.xs.push(Math.trunc(cx * PPM + a * COS[k])); r.ys.push(Math.trunc(cy * PPM + b * SIN[k]));
+        r.xo.push(Math.trunc(cx * PPM + a2 * COS[k])); r.yo.push(Math.trunc(cy * PPM + b2 * SIN[k]));
+      }
+      return r;
+    }
+
+    // desplazamiento entero (px) que mejor encaja los contornos impresos. Cada burbuja puntúa por el PEOR de sus
+    // 4 cuartos (tinta en el contorno − tinta en el anillo exterior): una línea o una zona negra no atraen el ajuste
+    function bestOffset(dil, rings, x0, y0, R, noOuter) {
+      x0 = x0 || 0; y0 = y0 || 0; R = R || ALIGN_R;
+      const cl = (v, m) => Math.min(m - 1, Math.max(0, v));
+      const score = (dx, dy) => {
+        let tot = 0;
+        for (const r of rings) {
+          const q = [0, 0, 0, 0];
+          for (let k = 0; k < 24; k++) {
+            q[Math.floor(((k + 3) % 24) / 6)] += dil[cl(r.ys[k] + dy, H) * W + cl(r.xs[k] + dx, W)] -
+              (noOuter ? 0 : dil[cl(r.yo[k] + dy, H) * W + cl(r.xo[k] + dx, W)]);
+          }
+          tot += Math.min(q[0], q[1], q[2], q[3]);
+        }
+        return tot;
+      };
+      const s0 = score(x0, y0);
+      let best = null, bx = x0, by = y0, bs = s0;
+      const grid = [];
+      for (let dy = -R; dy <= R; dy += 4) for (let dx = -R; dx <= R; dx += 4) grid.push([x0 + dx, y0 + dy]);
+      for (const pass of [0, 1]) {
+        let cand = grid;
+        if (pass === 1) { cand = []; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) cand.push([bx + dx, by + dy]); }
+        for (const [dx, dy] of cand) {
+          const sc = score(dx, dy), v = sc * 10000 - ((dx - x0) ** 2 + (dy - y0) ** 2);
+          if (best === null || v > best) { best = v; bx = dx; by = dy; bs = sc; }
+        }
+      }
+      // solo se mueve si encaja claramente mejor (en fotos borrosas o pequeñas apenas se ve el contorno)
+      if (bs - s0 < rings.length) return [x0, y0];
+      return [bx, by];
+    }
+
+    // ajuste fino por fila de respuestas (suavizado con las filas vecinas) y por bloque de NIA/código
+    function offsets(dark, L) {
+      const dil = dilate3(dark);
+      const [bw, bh] = L.bubble_size, o0 = L.options[0];
+      const cols = new Map();
+      const qsAll = Object.keys(L.answers).map(Number).sort((a, b) => a - b);
+      for (const q of qsAll) {
+        const x = L.answers[String(q)][o0][0];
+        if (!cols.has(x)) cols.set(x, []);
+        cols.get(x).push(q);
+      }
+      const raw = {}, off = {};
+      for (const qs of cols.values()) {          // de arriba abajo, partiendo del ajuste de la fila anterior
+        let prev = [0, 0];
+        qs.forEach((q, i) => {
+          const rings = Object.values(L.answers[String(q)]).map(p => ring(p[0], p[1], bw, bh));
+          raw[q] = prev = bestOffset(dil, rings, prev[0], prev[1], i === 0 ? ALIGN_R : Math.floor(ALIGN_R / 2));
+        });
+      }
+      for (const qs of cols.values()) {
+        qs.forEach((q, i) => {
+          const win = qs.slice(Math.max(0, i - 2), i + 3);
+          const dxs = win.map(k => raw[k][0]).sort((a, b) => a - b), dys = win.map(k => raw[k][1]).sort((a, b) => a - b);
+          const m = Math.floor((win.length - 1) / 2);
+          off[q] = [dxs[m], dys[m]];
+        });
+      }
+      for (const [key, fld] of Object.entries(L.fields)) {
+        const [gw, gh] = fld.size;
+        const rings = [];
+        for (const col of fld.digits) for (const p of col) rings.push(ring(p[0], p[1], gw, gh));
+        off[key] = bestOffset(dil, rings, 0, 0, Math.floor(ALIGN_R / 2), true);   // rejilla apretada: sin anillo exterior
+      }
+      // el MODELO está en una caja estrecha (sus bordes engañarían al ajuste): usa el de la fila más cercana
+      const [mx, my] = L.model[o0];
+      let near = null, nd = Infinity;
+      for (const q of qsAll) {
+        const [ax, ay] = L.answers[String(q)][o0], d = (ax - mx) ** 2 + (ay - my) ** 2;
+        if (d < nd) { nd = d; near = q; }
+      }
+      off.modelo = off[near];
+      return off;
+    }
+
+    // tinta en un anillo alrededor de la burbuja (marca rodeada, ✓ o X fuera de sitio)
+    function outside(dark, cx, cy, w, h) {
+      const x = cx * PPM, y = cy * PPM;
+      const a0 = (w / 2 + 0.5) * PPM, b0 = (h / 2 + 0.5) * PPM, a1 = (w / 2 + 1.4) * PPM, b1 = (h / 2 + 1.4) * PPM;
+      const x0 = Math.trunc(x - a1), x1 = Math.trunc(x + a1) + 1, y0 = Math.trunc(y - b1), y1 = Math.trunc(y + b1) + 1;
+      if (x0 < 0 || y0 < 0 || x1 > W || y1 > H) return 0;
+      let on = 0, n = 0;
+      for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) {
+        const r0 = ((xx - x) / a0) ** 2 + ((yy - y) / b0) ** 2, r1 = ((xx - x) / a1) ** 2 + ((yy - y) / b1) ** 2;
+        if (r0 > 1 && r1 <= 1) { n++; on += dark[yy * W + xx]; }
+      }
+      return n ? on / n : 0;
     }
 
     function fill(dark, cx, cy, w, h, shrink) {
@@ -136,8 +265,8 @@
     }
 
     function readQR(rect) {
-      const [x, y, w, h] = base.qr;
-      const crop = cropGray(rect, x * PPM, y * PPM, w * PPM, h * PPM);
+      const [x, y, w, h] = base.qr, m = 3;     // margen (mm): el QR puede quedar algo desplazado si la hoja se curva
+      const crop = cropGray(rect, (x - m) * PPM, (y - m) * PPM, (w + 2 * m) * PPM, (h + 2 * m) * PPM);
       const tries = [crop];
       const otsu = new cv.Mat(); cv.threshold(crop, otsu, 0, 255, cv.THRESH_BINARY + cv.THRESH_OTSU); tries.push(otsu);
       const big = new cv.Mat(); cv.resize(crop, big, new cv.Size(0, 0), 2, 2, cv.INTER_CUBIC); tries.push(big);
@@ -234,8 +363,15 @@
       const L = layouts[nopts];
       res.opciones = nopts;
 
+      const off = offsets(dark, L);
+      res.desp = {};
+      for (const [k, v] of Object.entries(off)) res.desp[k] = [v[0] / PPM, v[1] / PPM];      // mm
+      const big = Object.entries(off).filter(([k, v]) => /^\d+$/.test(k) && Math.max(Math.abs(v[0]), Math.abs(v[1])) >= ALIGN_R - 2);
+      if (big.length >= 3) res.avisos.push('hoja muy curvada o deformada: revisa la lectura');
+      const at = (p, k) => [p[0] + off[k][0] / PPM, p[1] + off[k][1] / PPM];
+
       const [mw, mh] = L.model_size;
-      const marked = Object.entries(L.model).filter(([, p]) => fill(dark, p[0], p[1], mw, mh) >= FILL_ON).map(([m]) => m);
+      const marked = Object.entries(L.model).filter(([, p]) => { const c = at(p, 'modelo'); return fill(dark, c[0], c[1], mw, mh) >= FILL_ON; }).map(([m]) => m);
       res.modelo = marked.length === 1 ? marked[0] : (marked.length ? '?' : '');
       if (marked.length > 1) res.avisos.push('varios modelos marcados');
 
@@ -244,21 +380,23 @@
         let digits = '';
         for (const col of fld.digits) {
           const on = [];
-          col.forEach((p, i) => { if (fill(dark, p[0], p[1], gw, gh) >= FILL_ON) on.push(i); });
+          col.forEach((p, i) => { const c = at(p, key); if (fill(dark, c[0], c[1], gw, gh) >= FILL_ON) on.push(i); });
           digits += on.length === 1 ? String(on[0]) : (on.length ? '?' : '_');
         }
         res[key] = /^_+$/.test(digits) ? '' : digits;
         if (digits.includes('?')) res.avisos.push(`${key.toUpperCase()}: columna con varias marcas`);
+        else if (key === 'nia' && res[key] && digits.includes('_')) res.avisos.push('NIA: faltan cifras');
       }
 
       const [bw, bh] = L.bubble_size;
       res.respuestas = {}; res.marcas = {}; res.dudas = {};
       for (const [q, optsQ] of Object.entries(L.answers)) {
         const chosen = [], doubt = [], cross = [];
-        for (const [letter, p] of Object.entries(optsQ)) {
+        for (const [letter, p0] of Object.entries(optsQ)) {
+          const p = at(p0, q);
           const f = fill(dark, p[0], p[1], bw, bh);
           if (f >= FILL_ON) (crossed(dark, p[0], p[1], bw, bh) ? cross : chosen).push(letter);
-          else if (f >= FILL_DOUBT) doubt.push(letter);
+          else if (f >= FILL_DOUBT || outside(dark, p[0], p[1], bw, bh) >= OUTSIDE_INK) doubt.push(letter);
         }
         const qi = +q;
         res.respuestas[qi] = chosen.join('');
@@ -283,7 +421,7 @@
     }
 
     function quickMarkers(gray) {               // para el modo escáner: ¿se ven las 4 esquinas?
-      const f = detectCorners(gray);
+      const f = detectCorners(gray, true);
       return Object.keys(f).length;
     }
 

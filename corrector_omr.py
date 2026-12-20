@@ -59,6 +59,11 @@ MODELS = "ABCD"
 FILL_ON = 0.45                              # fracción de tinta para considerar marcada
 FILL_DOUBT = 0.25                           # entre DOUBT y ON: dudosa
 CROSS_CORNER = 0.30                         # tinta en esquina = trazo de X
+INK_LEVEL = 170                             # tinta = más oscuro que el 170/255 (2/3) del papel de alrededor
+BG_KERNEL = 17                              # cierre morfológico (a 1/4) para quitar las marcas del fondo: 6,8 mm
+ARUCO_MM = 9.0                              # lado de las marcas ArUco
+ALIGN_R = 40                                # búsqueda del ajuste fino de cada fila de burbujas: ±4 mm
+OUTSIDE_INK = 0.30                          # tinta alrededor de una burbuja vacía (rodeada, ✓...): dudosa
 
 
 # =========================================================================== archivos
@@ -148,35 +153,140 @@ class SheetReader:
         params.cornerRefinementMethod = cv2.aruco.CORNER_REFINE_SUBPIX
         self.aruco = cv2.aruco.ArucoDetector(cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50), params)
         self.qr = cv2.QRCodeDetector()
+        ang = np.linspace(0, 2 * np.pi, 24, endpoint=False)
+        self._cos, self._sin = np.cos(ang), np.sin(ang)
 
     # ---- enderezar con las marcas ArUco
-    def rectify(self, gray):
+    def marker_mm(self, k):
+        """Las 4 esquinas (orden ArUco) de la marca k en la hoja, en mm. La esquina k es la exterior."""
+        ox, oy = self.base["aruco"][k]
+        x0 = ox - ARUCO_MM if k in ("1", "2") else ox
+        y0 = oy - ARUCO_MM if k in ("2", "3") else oy
+        return [(x0, y0), (x0 + ARUCO_MM, y0), (x0 + ARUCO_MM, y0 + ARUCO_MM), (x0, y0 + ARUCO_MM)]
+
+    def detect_markers(self, gray):
+        """{id: 4 esquinas en píxeles}. Si falta alguna, lo reintenta a menor tamaño (fotos movidas)."""
         h, w = gray.shape
-        scale = min(1.0, 3500 / max(h, w))
-        small = cv2.resize(gray, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA) if scale < 1 else gray
-        corners, ids, _ = self.aruco.detectMarkers(small)
-        src, dst = [], []
-        if ids is not None:
-            for c, i in zip(corners, ids.flatten()):
-                k = str(int(i))
-                if k in self.base["aruco"]:
-                    src.append(c[0][int(i)] / scale)
-                    dst.append(np.array(self.base["aruco"][k]) * PPM)
-        if len(src) == 4:
-            Mx = cv2.getPerspectiveTransform(np.float32(src), np.float32(dst))
-            return cv2.warpPerspective(gray, Mx, (self.W, self.H), flags=cv2.INTER_AREA, borderValue=255), ""
-        if len(src) == 3:
-            Mx = cv2.getAffineTransform(np.float32(src), np.float32(dst))
-            return (cv2.warpAffine(gray, Mx, (self.W, self.H), flags=cv2.INTER_AREA, borderValue=255),
-                    "falta una marca de esquina (lectura aproximada)")
-        return None, ("no se encuentran las marcas de las esquinas" if not src
-                      else f"solo se ven {len(src)} de las 4 marcas de las esquinas")
+        found = {}
+        for side in (3500, 1600):
+            scale = min(1.0, side / max(h, w))
+            small = (cv2.resize(gray, (round(w * scale), round(h * scale)), interpolation=cv2.INTER_AREA)
+                     if scale < 1 else gray)
+            corners, ids, _ = self.aruco.detectMarkers(small)
+            if ids is not None:
+                for c, i in zip(corners, ids.flatten()):
+                    k = str(int(i))
+                    if k in self.base["aruco"] and k not in found:
+                        found[k] = c[0] / scale
+            if len(found) == 4 or max(h, w) <= 1600:
+                break
+        return found
+
+    def rectify(self, gray):
+        found = self.detect_markers(gray)
+        if len(found) < 3:
+            return None, ("no se encuentran las marcas de las esquinas" if not found
+                          else f"solo se ven {len(found)} de las 4 marcas de las esquinas")
+        # homografía con las 4 esquinas de cada marca: con 3 marcas sigue corrigiendo la perspectiva
+        ks = sorted(found)
+        src = np.float32([p for k in ks for p in found[k]])
+        dst = np.float32([p for k in ks for p in self.marker_mm(k)]) * PPM
+        Mx, _ = cv2.findHomography(src, dst, 0)
+        if Mx is None:
+            return None, "no se puede enderezar la hoja"
+        rect = cv2.warpPerspective(gray, Mx, (self.W, self.H), flags=cv2.INTER_AREA, borderValue=255)
+        return rect, ("" if len(found) == 4 else "falta una marca de esquina (leída con las otras tres)")
 
     @staticmethod
     def dark_map(rect):
-        bg = cv2.GaussianBlur(rect, (0, 0), 25)
+        """1 = tinta. El fondo (papel con sus sombras) se estima a 1/4 de tamaño con un cierre morfológico que
+        borra las burbujas rellenas: así una marca no oscurece su propio fondo y se leen lápiz y tinta clara."""
+        H, W = rect.shape
+        small = cv2.resize(rect, (W // 4, H // 4), interpolation=cv2.INTER_AREA)
+        bg = cv2.morphologyEx(small, cv2.MORPH_CLOSE,
+                              cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (BG_KERNEL, BG_KERNEL)))
+        bg = cv2.GaussianBlur(bg, (0, 0), 25 / 4, borderType=cv2.BORDER_REPLICATE)
+        bg = cv2.resize(bg, (W, H), interpolation=cv2.INTER_LINEAR)
         norm = cv2.divide(rect, bg, scale=255)
-        return (norm < 150).astype(np.uint8)
+        return (norm < INK_LEVEL).astype(np.uint8)
+
+    # ---- ajuste fino: la hoja curvada o arrugada no queda perfecta tras enderezarla
+    def ring(self, cx, cy, w, h):
+        """Puntos del contorno impreso de la burbuja y de un anillo exterior (a 1,4 mm), en píxeles enteros."""
+        a, b = w / 2 * PPM, h / 2 * PPM
+        a2, b2 = a + 1.4 * PPM, b + 1.4 * PPM
+        return ((cx * PPM + a * self._cos).astype(int), (cy * PPM + b * self._sin).astype(int),
+                (cx * PPM + a2 * self._cos).astype(int), (cy * PPM + b2 * self._sin).astype(int))
+
+    def best_offset(self, dil, pts, x0=0, y0=0, R=ALIGN_R, outer=True):
+        """Desplazamiento entero (px) que mejor encaja los contornos impresos de las burbujas en la imagen.
+        Cada burbuja puntúa por el PEOR de sus 4 cuartos (derecha, abajo, izquierda, arriba), contando tinta en
+        el contorno menos tinta en un anillo exterior: una línea recta o una zona negra no atraen el ajuste."""
+        xs, ys, xo, yo = (np.stack([p[i] for p in pts]) for i in range(4))         # (burbujas, 24)
+
+        def score(dx, dy):
+            on = dil[np.clip(ys + dy, 0, self.H - 1), np.clip(xs + dx, 0, self.W - 1)].astype(np.int32)
+            out = dil[np.clip(yo + dy, 0, self.H - 1), np.clip(xo + dx, 0, self.W - 1)].astype(np.int32) if outer else 0
+            v = np.roll(on - out, 3, axis=1).reshape(len(on), 4, 6).sum(axis=2)      # 4 cuartos de 6 puntos
+            return int(v.min(axis=1).sum())
+        s0 = score(x0, y0)
+        best, bx, by = None, x0, y0
+        grid = [(x0 + dx, y0 + dy) for dy in range(-R, R + 1, 4) for dx in range(-R, R + 1, 4)]
+        for cand in (grid, None):
+            if cand is None:
+                cand = [(bx + dx, by + dy) for dy in range(-2, 3) for dx in range(-2, 3)]
+            for dx, dy in cand:
+                v = score(dx, dy) * 10000 - ((dx - x0) ** 2 + (dy - y0) ** 2)
+                if best is None or v > best:
+                    best, bx, by = v, dx, dy
+        # solo se mueve si encaja claramente mejor (en fotos borrosas o pequeñas apenas se ve el contorno)
+        if (best + (bx - x0) ** 2 + (by - y0) ** 2) // 10000 - s0 < len(xs):
+            return x0, y0
+        return bx, by
+
+    def offsets(self, dark, L):
+        """Ajuste fino por fila de respuestas (suavizado con las filas vecinas) y por bloque de NIA/código/modelo."""
+        dil = cv2.dilate(dark, np.ones((3, 3), np.uint8))
+        bw, bh = L["bubble_size"]
+        cols = {}
+        for q in sorted(map(int, L["answers"])):
+            cols.setdefault(L["answers"][str(q)][L["options"][0]][0], []).append(q)
+        raw = {}
+        for qs in cols.values():                 # de arriba abajo, partiendo del ajuste de la fila anterior
+            prev = (0, 0)
+            for i, q in enumerate(qs):
+                pts = [self.ring(*p, bw, bh) for p in L["answers"][str(q)].values()]
+                raw[q] = prev = self.best_offset(dil, pts, *prev, R=ALIGN_R if i == 0 else ALIGN_R // 2)
+        off = {}
+        for qs in cols.values():
+            for i, q in enumerate(qs):
+                win = qs[max(0, i - 2):i + 3]
+                dxs, dys = sorted(raw[k][0] for k in win), sorted(raw[k][1] for k in win)
+                off[q] = (dxs[(len(win) - 1) // 2], dys[(len(win) - 1) // 2])
+        for key, fld in L["fields"].items():         # rejilla apretada: sin anillo exterior y con poco recorrido
+            gw, gh = fld["size"]
+            off[key] = self.best_offset(dil, [self.ring(*p, gw, gh) for col in fld["digits"] for p in col],
+                                        R=ALIGN_R // 2, outer=False)
+        # el MODELO está en una caja estrecha (sus bordes engañarían al ajuste): usa el de la fila más cercana
+        mx, my = L["model"][L["options"][0]]
+        def dist(q):
+            ax, ay = L["answers"][str(q)][L["options"][0]]
+            return (ax - mx) ** 2 + (ay - my) ** 2, q
+        off["modelo"] = off[min((q for q in off if isinstance(q, int)), key=dist)]
+        return off
+
+    @staticmethod
+    def outside(dark, cx, cy, w, h):
+        """Tinta en un anillo alrededor de la burbuja (marca rodeada, ✓ o X fuera de sitio)."""
+        x, y = cx * PPM, cy * PPM
+        a0, b0, a1, b1 = (w / 2 + 0.5) * PPM, (h / 2 + 0.5) * PPM, (w / 2 + 1.4) * PPM, (h / 2 + 1.4) * PPM
+        x0, x1, y0, y1 = int(x - a1), int(x + a1) + 1, int(y - b1), int(y + b1) + 1
+        roi = dark[y0:y1, x0:x1]
+        yy, xx = np.mgrid[y0:y1, x0:x1]
+        r0 = ((xx - x) / a0) ** 2 + ((yy - y) / b0) ** 2
+        r1 = ((xx - x) / a1) ** 2 + ((yy - y) / b1) ** 2
+        mask = (r0 > 1) & (r1 <= 1)
+        return float(roi[mask].mean()) if mask.any() and roi.shape == mask.shape else 0.0
 
     @staticmethod
     def fill(dark, cx, cy, w, h, shrink=0.78):
@@ -201,7 +311,8 @@ class SheetReader:
 
     def read_qr(self, rect):
         x, y, w, h = self.base["qr"]
-        crop = rect[int(y * PPM):int((y + h) * PPM), int(x * PPM):int((x + w) * PPM)]
+        m = 3                                   # margen (mm): el QR puede quedar algo desplazado si la hoja se curva
+        crop = rect[int((y - m) * PPM):int((y + h + m) * PPM), int((x - m) * PPM):int((x + w + m) * PPM)]
         for im in (crop, cv2.threshold(crop, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)[1],
                    cv2.resize(crop, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)):
             try:
@@ -256,8 +367,17 @@ class SheetReader:
         L = self.layouts[nopts]
         res["opciones"], res["layout"] = nopts, L
 
+        off = self.offsets(dark, L)
+        res["desp"] = {k: (v[0] / PPM, v[1] / PPM) for k, v in off.items()}       # mm
+        big = [q for q, v in off.items() if isinstance(q, int) and max(abs(v[0]), abs(v[1])) >= ALIGN_R - 2]
+        if len(big) >= 3:
+            res["avisos"].append("hoja muy curvada o deformada: revisa la lectura")
+
+        def at(p, k):
+            return p[0] + off[k][0] / PPM, p[1] + off[k][1] / PPM
+
         mw, mh = L["model_size"]
-        marked = [m for m, p in L["model"].items() if self.fill(dark, *p, mw, mh) >= FILL_ON]
+        marked = [m for m, p in L["model"].items() if self.fill(dark, *at(p, "modelo"), mw, mh) >= FILL_ON]
         res["modelo"] = marked[0] if len(marked) == 1 else ("" if not marked else "?")
         if len(marked) > 1:
             res["avisos"].append("varios modelos marcados")
@@ -266,21 +386,24 @@ class SheetReader:
             gw, gh = fld["size"]
             digits = ""
             for col in fld["digits"]:
-                on = [i for i, p in enumerate(col) if self.fill(dark, *p, gw, gh) >= FILL_ON]
+                on = [i for i, p in enumerate(col) if self.fill(dark, *at(p, key), gw, gh) >= FILL_ON]
                 digits += str(on[0]) if len(on) == 1 else ("_" if not on else "?")
             res[key] = "" if set(digits) == {"_"} else digits
             if "?" in digits:
                 res["avisos"].append(f"{key.upper()}: columna con varias marcas")
+            elif key == "nia" and res[key] and "_" in digits:
+                res["avisos"].append("NIA: faltan cifras")
 
         bw, bh = L["bubble_size"]
         answers, marks, doubts = {}, {}, {}
         for q, opts in L["answers"].items():
             chosen, doubt, crossed = [], [], []
             for letter, p in opts.items():
+                p = at(p, int(q))
                 f = self.fill(dark, *p, bw, bh)
                 if f >= FILL_ON:
                     (crossed if self.crossed(dark, *p, bw, bh) else chosen).append(letter)
-                elif f >= FILL_DOUBT:
+                elif f >= FILL_DOUBT or self.outside(dark, *p, bw, bh) >= OUTSIDE_INK:
                     doubt.append(letter)
             qi = int(q)
             answers[qi] = "".join(chosen)
@@ -303,7 +426,9 @@ class SheetReader:
         for q, opts in L["answers"].items():
             chosen, crossed, doubt = res["marcas"][int(q)]
             k = key.get(int(q), "") if key else ""
+            ddx, ddy = res.get("desp", {}).get(int(q), (0, 0))
             for letter, (cx, cy) in opts.items():
+                cx, cy = cx + ddx, cy + ddy
                 col = None
                 if letter in chosen:
                     col = (0, 170, 0) if (key and letter in k) else ((0, 0, 220) if key else (220, 120, 0))

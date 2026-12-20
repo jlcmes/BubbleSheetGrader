@@ -313,7 +313,9 @@ function openReview(id) {
       for (const [q, opts] of Object.entries(L.answers)) {
         const mk = (s.res.marcas || {})[q]; if (!mk) continue;
         const [chosen, crossed, doubt] = mk, kq = key ? (key[q] || '') : '';
-        for (const [letter, [cx, cy]] of Object.entries(opts)) {
+        const [ddx, ddy] = (s.res.desp || {})[q] || [0, 0];            // ajuste fino de la fila (mm)
+        for (const [letter, [cx0, cy0]] of Object.entries(opts)) {
+          const cx = cx0 + ddx, cy = cy0 + ddy;
           let col = null;
           if (chosen.includes(letter)) col = key ? (kq.includes(letter) ? '#1f8a4c' : '#c0392b') : '#2b6cb0';
           else if (key && kq.includes(letter)) col = '#e6a700';
