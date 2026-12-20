@@ -31,7 +31,7 @@ Hi ha **dos tipus de full** i és important no confondre'ls:
 | Per a qui | Quin arxiu | Com es reconeix | Quants |
 |---|---|---|---|
 | **Tu: la clau** | `Full_respostes_80_ABCD.pdf` | Requadre de número **buit** i **sense QR** baix | 1 (un per model si n'hi ha diversos) |
-| **L'alumnat** | `Fulls_numerats_ABCD_001-030.pdf` | Cada full amb el seu **número** i el seu **QR** | un per alumne (millor: el del **seu número de llista**) + 2 o 3 de reserva |
+| **L'alumnat** | `Fulls_numerats_ABCD_001-030.pdf` | Cada full amb el seu **número**, el seu **QR** i una fila de **blocs negres** baix | un per alumne (millor: el del **seu número de llista**) + 2 o 3 de reserva |
 
 En l'exemple, per a 4 alumnes imprimim 1 full sense número i els fulls numerats **de l'1 al 6**. Si algú s'equivoca, li dones un altre; els que sobren no afecten res.
 
@@ -251,7 +251,7 @@ python3 corrector_omr.py --claves clau.jpg --alumnos escanejos/ --lista llista.t
 | *modelo sin marcar* | L'alumne no ha marcat el model: tria'l en la revisió del seu full (**Modelo**). |
 | *no hay clave del modelo X* / *Hay dos claves del modelo X* | Falta la clau d'eixe model, o dues claus tenen el mateix MODEL marcat. |
 | *ver preguntas …* | Ratllades o marques fluixes: comprova-les en la revisió. |
-| Número de full buit / *QR no leído* | El QR està borrós, tapat o ratllat; la nota sí que es calcula. Al mòbil, escriu el número en la revisió (**Nº de hoja**); a l'ordinador, en la columna de l'Excel. |
+| Número de full buit / *QR no leído* | Els fulls nous porten el número també en la fila de blocs negres, que es llig encara que la foto isca moguda o el QR estiga ratllat; amb els fulls antics (sense blocs) pot passar si el QR està borrós o tapat. La nota sí que es calcula. Al mòbil, escriu el número en la revisió (**Nº de hoja**); a l'ordinador, en la columna de l'Excel. |
 | *hay hojas de los modelos A y B, pero una sola clave sin modelo* | Hi ha exàmens de diversos models i només una clau sense el MODEL marcat. Escaneja la clau de cada model amb la bombolla de MODEL marcada. |
 | *escaneo en blanco y negro* | Repetix l'escaneig **en escala de grisos**: en blanc i negre es perden les marques fluixes. |
 | *modelo B, pero solo hay clave del modelo A* | Falta la clau del model B: escaneja-la i el full es corregeix sol. |

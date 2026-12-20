@@ -47,6 +47,7 @@ TEXTS = {
         "code": "CÓDIGO DE EXAMEN", "nia": "NIA · Nº DE IDENTIFICACIÓN DEL ALUMNO/A",
         "model": "MODELO", "answers": "RESPUESTAS", "grade": "NOTA",
         "footer": "Plantilla OMR v{v} · A4 · 80 × {n} opciones",
+        "code_hint": "Nº de hoja en código: no escribas en esta zona",
     },
     "va": {
         "title": "FULL DE RESPOSTES",
@@ -69,6 +70,7 @@ TEXTS = {
         "code": "CODI D'EXAMEN", "nia": "NIA · NÚM. D'IDENTIFICACIÓ DE L'ALUMNE/A",
         "model": "MODEL", "answers": "RESPOSTES", "grade": "NOTA",
         "footer": "Plantilla OMR v{v} · A4 · 80 × {n} opcions",
+        "code_hint": "Núm. de full en codi: no escrigues en aquesta zona",
     },
 }
 
@@ -392,14 +394,46 @@ def draw_page(c, T, opts, sheet_no, layout):
         from reportlab.graphics import renderPDF
         from reportlab.graphics.barcode.qr import QrCodeWidget
         from reportlab.graphics.shapes import Drawing
-        qs = 14
+        qs = 15.5                         # el borde blanco del QR (2 módulos) va incluido
         qr = QrCodeWidget(qr_text(nopts, sheet_no), barLevel="H", barBorder=2)
         x1, y1, x2, y2 = qr.getBounds()
         d = Drawing(M(qs), M(qs), transform=[M(qs) / (x2 - x1), 0, 0, M(qs) / (y2 - y1), 0, 0])
         d.add(qr)
-        renderPDF.draw(d, c, M(105 - qs / 2), M(8))
+        renderPDF.draw(d, c, M(105 - qs / 2), M(297 - 289.5))
+        # nº de hoja también en bloques gruesos: se lee aunque la foto salga movida o el QR esté tapado
+        nc = NUM_CODE
+        bits = num_code_bits(sheet_no)
+        c.setStrokeColor(GRAY)
+        c.setLineWidth(0.3)
+        for i, bit in enumerate(bits):
+            x = nc["x0"] + i * nc["pitch"]
+            c.setFillColor(black)
+            c.rect(M(x), M(297 - nc["y"] - nc["h"] / 2), M(nc["w"]), M(nc["h"]), stroke=0 if bit else 1, fill=bit)
+        c.setFillColor(GRAY)
+        c.setFont("Helvetica", 5)
+        c.drawString(M(nc["x0"]), M(297 - nc["y"] - nc["h"] / 2 - 2.6), T["code_hint"])
     layout["qr"] = [105 - 9, 297 - 24, 18, 18]
+    layout["num_code"] = NUM_CODE
     c.showPage()
+
+
+NUM_CODE = {"x0": 23.5, "y": 281.5, "pitch": 4.3, "w": 3.4, "h": 6.0, "n": 16}
+
+
+def crc4(bits):
+    """CRC-4 (x^4 + x + 1) de una lista de bits."""
+    crc = 0
+    for b in bits:
+        fb = ((crc >> 3) & 1) ^ b
+        crc = ((crc << 1) & 0xF) ^ (0x3 if fb else 0)
+    return crc
+
+
+def num_code_bits(n):
+    """16 bloques: 1 de guarda, 10 bits del nº de hoja, 4 de comprobación (CRC-4), 1 de guarda."""
+    data = [(n >> (9 - i)) & 1 for i in range(10)]
+    c = crc4(data)
+    return [1] + data + [(c >> (3 - i)) & 1 for i in range(4)] + [1]
 
 
 def qr_text(nopts, sheet_no):

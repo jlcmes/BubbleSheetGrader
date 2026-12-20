@@ -307,6 +307,31 @@
       return out;
     }
 
+    // nº de hoja en bloques gruesos (hojas v1.5): se lee aunque el QR salga borroso o esté tapado
+    function readNumCode(rect) {
+      const nc = base.num_code || NUM_CODE;
+      const thr = 0.6 * medianSample(rect), d = rect.data, cols = rect.cols, rows = rect.rows;
+      const rnd = v => Math.floor(v + 0.5);
+      for (const [dx, dy] of CODE_SHIFTS) {
+        const bits = [];
+        for (let i = 0; i < nc.n; i++) {
+          const cx = nc.x0 + i * nc.pitch + nc.w / 2 + dx, cy = nc.y + dy;
+          const x1 = rnd((cx - nc.w * 0.3) * PPM), x2 = rnd((cx + nc.w * 0.3) * PPM);
+          const y1 = rnd((cy - nc.h * 0.3) * PPM), y2 = rnd((cy + nc.h * 0.3) * PPM);
+          if (x1 < 0 || y1 < 0 || x2 > cols || y2 > rows) break;
+          let dark = 0;
+          for (let y = y1; y < y2; y++) for (let x = x1; x < x2; x++) if (d[y * cols + x] < thr) dark++;
+          const f = dark / ((x2 - x1) * (y2 - y1));
+          if (f > 0.6) bits.push(1); else if (f < 0.25) bits.push(0); else break;
+        }
+        if (bits.length !== nc.n || bits[0] !== 1 || bits[nc.n - 1] !== 1) continue;
+        const data = bits.slice(1, 11), chk = bits.slice(11, 15);
+        const num = parseInt(data.join(''), 2);
+        if (num && crc4(data) === parseInt(chk.join(''), 2)) return num;
+      }
+      return null;
+    }
+
     function medianSample(mat) {
       const hist = new Uint32Array(256), d = mat.data;
       let n = 0;
@@ -358,8 +383,11 @@
       if (bwScan(rect.data, rect.cols, rect.rows)) res.avisos.push('escaneo en blanco y negro: las marcas flojas pueden perderse (escanea en gris)');
       const { qr, hasQR } = readQR(rect);
       res.hoja = qr ? qr.hoja : null;
-      res.tiene_qr = hasQR;
-      if (hasQR && !qr) res.avisos.push('QR no leído');
+      const codeN = readNumCode(rect);
+      if (res.hoja == null && codeN) res.hoja = codeN;
+      else if (res.hoja && codeN && codeN !== res.hoja) res.avisos.push(`el QR dice hoja ${res.hoja} y el código de bloques ${codeN}: comprueba el nº`);
+      res.tiene_qr = hasQR || !!codeN;
+      if (res.tiene_qr && res.hoja == null) res.avisos.push('QR no leído');
       const nopts = (qr && qr.nopts in layouts) ? qr.nopts : chooseLayout(dark);
       const L = layouts[nopts];
       res.opciones = nopts;
@@ -527,6 +555,15 @@
     const ms = [...new Set(sheets.map(r => r.modelo).filter(m => m && m !== '?' && MODELS.includes(m)))].sort();
     Object.defineProperty(keys, 'variosModelos', { value: ms.length > 1 ? ms.join(' y ') : '', configurable: true });
     return keys;
+  }
+  const NUM_CODE = { x0: 23.5, y: 281.5, pitch: 4.3, w: 3.4, h: 6.0, n: 16 };
+  const CODE_SHIFTS = [];
+  for (let a = -5; a <= 5; a++) for (let b = -5; b <= 5; b++) CODE_SHIFTS.push([a / 2, b / 2]);
+  CODE_SHIFTS.sort((p, q) => (Math.abs(p[0]) + Math.abs(p[1])) - (Math.abs(q[0]) + Math.abs(q[1])) || p[0] - q[0] || p[1] - q[1]);
+  function crc4(bits) {
+    let crc = 0;
+    for (const b of bits) { const fb = ((crc >> 3) & 1) ^ b; crc = ((crc << 1) & 0xF) ^ (fb ? 0x3 : 0); }
+    return crc;
   }
   /* B/N: un escaneo en blanco y negro casi no tiene grises (las marcas flojas se pierden) */
   function bwScan(data, w, h) {

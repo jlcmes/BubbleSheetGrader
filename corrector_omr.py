@@ -329,6 +329,38 @@ class SheetReader:
                     pass
         return None, None
 
+    def read_num_code(self, rect):
+        """Nº de hoja en bloques gruesos (hojas v1.5): se lee aunque el QR salga borroso o esté tapado."""
+        nc = self.base.get("num_code") or NUM_CODE
+        d = rect.ravel()[::7]
+        hist = np.bincount(d, minlength=256).cumsum()
+        paper = int(np.searchsorted(hist, d.size / 2))     # igual que medianSample() de la versión web
+        thr = 0.6 * paper
+        x0, y, pitch, w, h, n = nc["x0"], nc["y"], nc["pitch"], nc["w"], nc["h"], nc["n"]
+        rnd = lambda v: int(math.floor(v + 0.5))
+        for dx, dy in CODE_SHIFTS:
+            bits = []
+            for i in range(n):
+                cx, cy = x0 + i * pitch + w / 2 + dx, y + dy
+                x1, x2 = rnd((cx - w * 0.3) * PPM), rnd((cx + w * 0.3) * PPM)
+                y1, y2 = rnd((cy - h * 0.3) * PPM), rnd((cy + h * 0.3) * PPM)
+                if x1 < 0 or y1 < 0 or x2 > rect.shape[1] or y2 > rect.shape[0]:
+                    break
+                f = float((rect[y1:y2, x1:x2] < thr).mean())
+                if f > 0.6:
+                    bits.append(1)
+                elif f < 0.25:
+                    bits.append(0)
+                else:
+                    break
+            if len(bits) != n or bits[0] != 1 or bits[-1] != 1:
+                continue
+            data, chk = bits[1:11], bits[11:15]
+            num = int("".join(map(str, data)), 2)
+            if num and crc4(data) == int("".join(map(str, chk)), 2):
+                return num
+        return None
+
     def choose_layout(self, dark):
         """Distingue hojas de 4 y 5 opciones por dónde están impresos los óvalos."""
         if len(self.layouts) == 1:
@@ -359,11 +391,16 @@ class SheetReader:
         if bw_scan(rect):
             res["avisos"].append("escaneo en blanco y negro: las marcas flojas pueden perderse (escanea en gris)")
         res["hoja"], qr_n = self.read_qr(rect)
+        code_n = self.read_num_code(rect)
+        if res["hoja"] is None and code_n:
+            res["hoja"] = code_n
+        elif res["hoja"] and code_n and code_n != res["hoja"]:
+            res["avisos"].append(f"el QR dice hoja {res['hoja']} y el código de bloques {code_n}: comprueba el nº")
         # ¿hay un QR impreso (aunque no se pueda leer)? Las hojas sin numerar tienen esa zona en blanco
         qx, qy = 105 * PPM, 282 * PPM
         zone = rect[int(qy - 6 * PPM):int(qy + 6 * PPM), int(qx - 6 * PPM):int(qx + 6 * PPM)]
         paper = float(np.median(rect))
-        res["tiene_qr"] = bool(zone.size) and float((zone < 0.6 * paper).mean()) > 0.15
+        res["tiene_qr"] = (bool(zone.size) and float((zone < 0.6 * paper).mean()) > 0.15) or bool(code_n)
         if res["tiene_qr"] and res["hoja"] is None:
             res["avisos"].append("QR no leído")
         nopts = qr_n if qr_n in self.layouts else self.choose_layout(dark)
@@ -551,6 +588,19 @@ def penalty_label(p):
         if abs(p - v) < 1e-9:
             return f"{label} ({code})"
     return f"cada fallo resta {round(p, 4)}"
+
+
+NUM_CODE = {"x0": 23.5, "y": 281.5, "pitch": 4.3, "w": 3.4, "h": 6.0, "n": 16}
+CODE_SHIFTS = sorted(((dx / 2, dy / 2) for dx in range(-5, 6) for dy in range(-5, 6)),
+                     key=lambda t: (abs(t[0]) + abs(t[1]), t[0], t[1]))   # desplazamientos de búsqueda (mm)
+
+
+def crc4(bits):
+    crc = 0
+    for b in bits:
+        fb = ((crc >> 3) & 1) ^ b
+        crc = ((crc << 1) & 0xF) ^ (0x3 if fb else 0)
+    return crc
 
 
 def bw_scan(rect):

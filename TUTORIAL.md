@@ -29,7 +29,7 @@ Hay **dos tipos de hoja** y es importante no confundirlas:
 | Para quién | Qué archivo | Cómo se reconoce | Cuántas |
 |---|---|---|---|
 | **Tú: la clave** | `Hoja_respuestas_80.pdf` | Recuadro de número **vacío** y **sin QR** abajo | 1 (una por modelo si hay varios) |
-| **Los alumnos** | `Hojas_numeradas_ABCD_001-030.pdf` | Cada hoja con su **número** y su **QR** | una por alumno (mejor: la de **su número de lista**) + 2 o 3 de reserva |
+| **Los alumnos** | `Hojas_numeradas_ABCD_001-030.pdf` | Cada hoja con su **número**, su **QR** y una fila de **bloques negros** abajo | una por alumno (mejor: la de **su número de lista**) + 2 o 3 de reserva |
 
 En el ejemplo, para 4 alumnos imprimimos 1 hoja sin número y las hojas numeradas **1 a 6**. Si alguien se equivoca, le das otra; las que sobren no afectan a nada.
 
@@ -249,7 +249,7 @@ python3 corrector_omr.py --claves clave.jpg --alumnos escaneos/ --lista lista.tx
 | *modelo sin marcar* | El alumno no marcó el modelo: elígelo en la revisión de su hoja (**Modelo**). |
 | *no hay clave del modelo X* / *Hay dos claves del modelo X* | Falta la clave de ese modelo, o dos claves tienen el mismo MODELO marcado. |
 | *ver preguntas …* | Tachaduras o marcas flojas: compruébalas en la revisión. |
-| Nº de hoja vacío / *QR no leído* | El QR está borroso, tapado o garabateado; la nota sí se calcula. En el móvil, escribe el número en la revisión (**Nº de hoja**); en el ordenador, en la columna del Excel. |
+| Nº de hoja vacío / *QR no leído* | Las hojas nuevas llevan el número también en la fila de bloques negros, que se lee aunque la foto salga movida o el QR esté garabateado; con las hojas antiguas (sin bloques) puede pasar si el QR está borroso o tapado. La nota sí se calcula. En el móvil, escribe el número en la revisión (**Nº de hoja**); en el ordenador, en la columna del Excel. |
 | *hay hojas de los modelos A y B, pero una sola clave sin modelo* | Hay exámenes de varios modelos y solo una clave sin el MODELO marcado. Escanea la clave de cada modelo con su burbuja de MODELO marcada. |
 | *escaneo en blanco y negro* | Repite el escaneo **en escala de grises**: en blanco y negro se pierden las marcas flojas. |
 | *modelo B, pero solo hay clave del modelo A* | Falta la clave del modelo B: escanéala y la hoja se corrige sola. |

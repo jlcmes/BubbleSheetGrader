@@ -1,5 +1,5 @@
 /* Service worker: guarda la app para que funcione sin conexión. Cambia VERSION al publicar cambios. */
-const VERSION = 'omr-web-1.5.1';
+const VERSION = 'omr-web-1.5.2';
 const FILES = [
   './', 'index.html', 'app.js', 'omr.js', 'worker.js', 'manifest.webmanifest',
   'layouts/layout_omr_v1.1_4.json', 'layouts/layout_omr_v1.1_5.json',
