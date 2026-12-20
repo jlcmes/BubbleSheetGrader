@@ -1,5 +1,5 @@
 /*
- * Núcleo OMR del Corrector Hoja de Burbujas (versión web 1.4).
+ * Núcleo OMR del Corrector Hoja de Burbujas (versión web 1.5).
  * Traducción a JavaScript del lector de corrector_omr.py: mismas marcas ArUco,
  * mismas coordenadas (layout_omr_v1.1_*.json) y mismos umbrales.
  * Funciona en un Web Worker (importScripts) y en Node (require) para las pruebas.
@@ -470,7 +470,11 @@
   function buildKeys(keyList) {
     const good = keyList.filter(k => k.clave && Object.keys(k.clave).length);
     if (!good.length) throw new Error('No hay ninguna clave válida');
-    if (good.length === 1) return { U: good[0].clave };
+    if (good.length === 1) {
+      const one = { U: good[0].clave };   // modelo marcado en la única clave (no enumerable: no sale en el Excel)
+      Object.defineProperty(one, 'modeloUnico', { value: MODELS.includes(good[0].modelo) && good[0].modelo ? good[0].modelo : '' });
+      return one;
+    }
     const keys = {};
     for (const k of good) {
       if (!MODELS.includes(k.modelo) || !k.modelo) throw new Error(`La clave «${k.etiqueta}» no tiene marcado el MODELO (A, B, C o D)`);
@@ -488,6 +492,9 @@
     else {
       const g = grade(res.respuestas, key, penalty);
       Object.assign(row, { aciertos: g.ok, fallos: g.bad, blanco: g.blank, nota: g.score, detalle: g.detail, clave: key });
+      const mu = keys.U && keys.modeloUnico;
+      if (mu && MODELS.includes(res.modelo) && res.modelo && res.modelo !== mu) row.revisar.push(`modelo ${res.modelo}, pero solo hay clave del modelo ${mu}`);
+      if (g.ok + g.bad === 0) { row.enBlanco = true; row.revisar.push('hoja en blanco (¿no presentado?)'); }
       const multi = Object.keys(key).filter(q => key[q].length === 1 && (res.respuestas[q] || '').length > 1);
       if (multi.length) row.revisar.push('varias marcas en ' + multi.join(', '));
     }

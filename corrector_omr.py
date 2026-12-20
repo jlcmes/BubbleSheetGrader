@@ -48,7 +48,7 @@ except (ImportError, AttributeError) as _e:             # mensaje claro en vez d
         input("Pulsa Enter para salir.")
     sys.exit(1)
 
-VERSION = "1.4"                             # versión del programa (las hojas siguen siendo la plantilla v1.1)
+VERSION = "1.5"                             # versión del programa (las hojas siguen siendo la plantilla v1.1)
 HERE = Path(__file__).resolve().parent
 PPM = 10                                    # píxeles por mm de la hoja enderezada
 IMG_EXT = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".bmp", ".webp"}
@@ -488,14 +488,21 @@ def read_keys(reader, path):
     return out
 
 
+class Keys(dict):
+    """{modelo: clave}; con una sola clave, {'U': clave} y modelo_unico = el modelo marcado en ella (o '')."""
+    modelo_unico = ""
+
+
 def build_keys(key_infos):
     """{modelo: clave}. Con una sola clave se usa para todos ('U')."""
     good = [k for k in key_infos if not k["error"]]
     if not good:
         raise ValueError("No hay ninguna clave válida")
     if len(good) == 1:
-        return {"U": good[0]["clave"]}
-    keys, names = {}, {}
+        keys = Keys(U=good[0]["clave"])
+        keys.modelo_unico = good[0]["modelo"] if good[0]["modelo"] in MODELS else ""
+        return keys
+    keys, names = Keys(), {}
     for k in good:
         m = k["modelo"]
         if m not in MODELS:
@@ -634,6 +641,12 @@ def grade_items(reader, items, keys, penalty=0.0, rev_dir=None, log=print):
         else:
             ok, bad, blank, score, detail = grade(res["respuestas"], key, penalty)
             row.update(aciertos=ok, fallos=bad, blanco=blank, nota=score, detalle=detail)
+            mu = getattr(keys, "modelo_unico", "")
+            if single and mu and res["modelo"] in MODELS and res["modelo"] != mu:
+                row["revisar"].append(f"modelo {res['modelo']}, pero solo hay clave del modelo {mu}")
+            if ok + bad == 0:
+                row["en_blanco"] = True
+                row["revisar"].append("hoja en blanco (¿no presentado?)")
             multi = [q for q in key if len(key[q]) == 1 and len(res["respuestas"].get(q, "")) > 1]
             if multi:
                 row["revisar"].append("varias marcas en " + ", ".join(map(str, multi)))
@@ -681,6 +694,17 @@ def write_excel(path, rows, keys, penalty):
         c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
     colors = {"ok": "C6EFCE", "bad": "FFC7CE", "blank": "EDEDED"}
     thin = Side(style="thin", color="BBBBBB")
+    rows = list(rows)
+    nums = {r["hoja"] for r in rows if r["hoja"]}
+    if nums:                                    # una fila por cada nº que falta: al pegar las notas no se descuadra
+        lo = min(nums)
+        pack = (lo - 1) // 30 * 30 + 1
+        start = pack if lo - pack <= 3 else lo   # si faltan los primeros de la lista, también
+        for h in range(start, max(nums) + 1):
+            if h not in nums:
+                rows.append({"archivo": "", "hoja": h, "modelo": "", "nia": "", "codigo": "", "aciertos": None,
+                             "fallos": None, "blanco": None, "nota": None, "revisar": ["No presentado"],
+                             "respuestas": {}, "detalle": {}, "dudas": {}, "falta": True})
     for r in sorted(rows, key=lambda r: (r["hoja"] is None, r["hoja"] or 0, r["archivo"])):
         ws.append([r["hoja"], "", r["modelo"], r["nia"], r["codigo"], r["aciertos"], r["fallos"], r["blanco"],
                    r["nota"], "; ".join(r["revisar"]), r["archivo"]] +
@@ -694,7 +718,10 @@ def write_excel(path, rows, keys, penalty):
             if q in r["dudas"]:
                 cell.fill = PatternFill("solid", fgColor="FFEB9C")
             cell.alignment = Alignment(horizontal="center")
-        if r["revisar"]:
+        if r.get("falta"):
+            for c in ws[rr][:11]:
+                c.font = Font(italic=True, color="888888")
+        elif r["revisar"]:
             ws.cell(rr, 10).fill = PatternFill("solid", fgColor="FFEB9C")
         ws.cell(rr, 9).number_format = "0.00"
         ws.cell(rr, 9).font = Font(bold=True)
@@ -730,6 +757,8 @@ def write_excel(path, rows, keys, penalty):
         ["Alumno/a", "rellénala con tu lista de correspondencias Nº de hoja → alumno"],
         ["Tachadas", "una burbuja rellena con una X grande encima no cuenta"],
         ["Varias correctas", "si la clave tiene varias, hay que marcar exactamente esas"],
+        ["No presentado", "nº de hoja que falta entre los leídos: se deja la fila para que la lista no se descuadre"],
+        ["Hoja en blanco", "sin ninguna respuesta: nota 0, avisada para que compruebes si el alumno/a no se presentó"],
         ["Versión", f"corrector OMR v{VERSION}"],
     ]:
         info.append(line)
@@ -992,7 +1021,7 @@ $('#go').onclick=async()=>{const p=pen();if(p===''){msg('Escribe cuánto resta c
   if(e.fin){clearInterval(t);show(e);$('#go').disabled=false}},400)}
 function show(e){const tb=$('#tr tbody');tb.innerHTML='';e.filas.forEach(r=>{const tr=document.createElement('tr');
  tr.innerHTML=`<td>${r.hoja??'—'}</td><td>${esc(r.modelo)||'—'}</td><td>${esc(r.nia)}</td><td>${r.aciertos??''}</td><td>${r.fallos??''}</td><td>${r.blanco??''}</td><td class=nota>${num(r.nota)}</td><td class=rev>${r.hoja==null&&r.revisar?'<b>'+esc(r.archivo)+'</b>: ':''}${esc(r.revisar)}</td>`;tb.appendChild(tr)});
- const n=e.filas.length,nr=e.filas.filter(r=>r.revisar).length,ns=e.filas.filter(r=>r.nota!=null);
+ const n=e.filas.length,nr=e.filas.filter(r=>r.revisar).length,ns=e.filas.filter(r=>r.nota!=null&&!/hoja en blanco/.test(r.revisar||''));
  const media=ns.length?ns.reduce((a,r)=>a+r.nota,0)/ns.length:null;
  $('#kinfo').innerHTML='<b>'+n+' hoja(s) corregida(s)</b>'+(media!=null?' · nota media '+num(media):'')+(nr?' · <span class=rev>'+nr+' para revisar</span>':'')+'<br>'+
   (e.claves&&e.claves.length?'<b>Claves encontradas en el escaneo:</b><br>'+e.claves.map(esc).join('<br>')+'<br>':'')+'<b>Penalización:</b> '+esc(e.penalizacion);

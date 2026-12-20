@@ -43,15 +43,20 @@ En la **hoja sin número**, rellena las respuestas correctas de tus 20 preguntas
 
 - Las preguntas que dejes en blanco **no cuentan**: aquí, solo cuentan las 20 primeras.
 - Con un solo modelo, **no marques nada en MODELO**.
-- Si una pregunta tiene varias respuestas correctas, márcalas todas.
+- Si marcas **varias respuestas** en una pregunta de la clave, el alumno tiene que marcar **exactamente esas mismas** para acertarla. Si quieres que valga cualquiera de ellas, no se puede: mejor anula la pregunta (ver *Problemas frecuentes*).
+- Todas las preguntas valen lo mismo.
 
 ## Paso 3 · El examen
 
-Reparte las hojas numeradas. Cada alumno/a escribe su nombre (o solo el NIA, si quieres corregir de forma anónima) y rellena sus respuestas. Para cambiar una respuesta, tacha la marcada con una **X grande** y rellena la nueva.
+Reparte las hojas numeradas. Cada alumno/a escribe su nombre y rellena sus respuestas **rellenando la burbuja entera** (si rodea la letra con un círculo o pone un ✓, no se lee bien). Para cambiar una respuesta, tacha la marcada con una **X grande** y rellena la nueva. Con lápiz, que sea **2B** y bien marcado.
+
+> 💡 **Truco para pasar las notas en un minuto:** da a cada alumno/a la hoja con **su número de lista** (el orden de ITACA o de Aules). El programa identifica cada hoja por su **número** (el nombre escrito a mano no lo lee), así que el Excel saldrá ya en el orden de tu lista. Si falta alguien, su fila sale como **No presentado** y la lista no se descuadra.
+
+El **NIA** y el **código de examen** son **opcionales**: si no los usas, di que los dejen en blanco.
 
 ![Hoja de la alumna nº 1 rellenada](tutorial/ej_alumno.png)
 
-> Si vas a corregir de forma anónima, apunta qué número de hoja recibe cada alumno/a.
+> Si no usas el truco del número de lista, apunta qué número de hoja recibe cada alumno/a.
 
 ## Paso 4 · Abre la versión web en el móvil
 
@@ -107,7 +112,7 @@ Toca una hoja de la lista para verla con las marcas en colores: **verde** bien, 
 
 <p align="center"><img src="tutorial/web_07_revision.png" alt="Revisión de la hoja 3" width="320"></p>
 
-Si una hoja aparece con **⚠ revisar** (tachaduras, marcas flojas, modelo sin marcar…), compruébala aquí antes de dar la nota por buena.
+Si una hoja aparece con **⚠ revisar** (tachaduras, marcas flojas, letras rodeadas, modelo sin marcar…), compruébala aquí antes de dar la nota por buena. Para las preguntas dudosas aparecen unos botones **A B C D / En blanco**: mira la imagen, toca la respuesta que vale y la nota se recalcula sola (en el Excel queda anotado como *corregidas a mano*).
 
 ## Paso 10 · Descarga el Excel
 
@@ -118,17 +123,22 @@ Abajo tienes **⬇ Excel** para descargarlo y **Compartir** para enviarlo por co
 ![Excel de resultados del ejemplo](tutorial/web_09_excel.png)
 
 - Una fila por hoja, ordenada por **nº de hoja**.
+- Si falta algún número, aparece su fila como **No presentado**: así puedes copiar la columna **Nota** y pegarla junto a tu lista sin que se descuadre.
 - La columna **Alumno/a** está vacía para que pegues tu lista (nº de hoja → alumno).
+- Una hoja **sin ninguna respuesta** sale con un 0 y el aviso *hoja en blanco (¿no presentado?)*, y no cuenta en la media.
 - Cada pregunta está coloreada: **verde** bien, **rojo** mal, **gris** en blanco, **amarillo** revisar.
 - Las pestañas **Claves** y **Leyenda** recogen la clave y cómo se calcula la nota.
+- **Guarda el Excel:** es tu prueba si hay una reclamación (se ve cada respuesta del alumno y la clave usada).
+- El Excel tiene datos personales y notas: guárdalo en el OneDrive o en el Aules del centro, **no lo envíes por WhatsApp** ni lo dejes en un Drive personal.
 
-Para corregir otro grupo, pulsa **Nueva**. Si cierras el navegador a medias, la corrección se recupera al volver a abrir la página.
+Para corregir otro grupo, pulsa **Nueva**. Si cierras el navegador a medias, la corrección se recupera al volver a abrir la página (las notas sí; las imágenes para revisar, no).
 
 ## Si hay varios modelos de examen
 
 1. Rellena **una clave por modelo** (en hojas sin número) y marca en cada una su burbuja de **MODELO** (A, B, C o D).
 2. Los alumnos marcan en su hoja el **MODELO** de su examen.
 3. Escanea primero todas las claves y después los exámenes. Cada examen se corrige con la clave de su modelo.
+4. Si te olvidas de una clave, las hojas de ese modelo salen con el aviso *no hay clave del modelo X* (o *modelo B, pero solo hay clave del modelo A*). Escanea la clave que falta y se corrigen solas.
 
 ---
 
@@ -140,7 +150,7 @@ Para corregir otro grupo, pulsa **Nueva**. Si cierras el navegador a medias, la 
 
 No hace falta saber de informática ni ser administrador del equipo.
 
-1. Descarga **`CorrectorHojaBurbujas_v1.4_Windows.zip`** desde [Releases](https://github.com/jlcmes/HojasTestBurbujas/releases).
+1. Descarga **`CorrectorHojaBurbujas_Windows.zip`** desde [Releases](https://github.com/jlcmes/HojasTestBurbujas/releases).
 2. Clic derecho sobre el ZIP → **Extraer todo…** → **Extraer**. Es importante descomprimirlo: si lo abres sin extraer, no funciona.
 3. En la carpeta extraída, doble clic en **`Instalar_Windows.bat`**.
    - Si aparece *«Windows protegió su PC»*, pulsa **Más información** y luego **Ejecutar de todas formas**.
@@ -222,6 +232,11 @@ python3 corrector_omr.py --todo escaneo_completo.pdf -o notas.xlsx
 | *no hay clave del modelo X* / *Hay dos claves del modelo X* | Falta la clave de ese modelo, o dos claves tienen el mismo MODELO marcado. |
 | *ver preguntas …* | Tachaduras o marcas flojas: compruébalas en la revisión. |
 | Nº de hoja vacío | El QR no se ha leído; la nota sí se calcula. |
+| *modelo B, pero solo hay clave del modelo A* | Falta la clave del modelo B: escanéala y la hoja se corrige sola. |
+| *hoja en blanco (¿no presentado?)* | La hoja no tiene ninguna respuesta. Si el alumno/a no hizo el examen, quítala. |
+| Quiero **anular una pregunta** | Rellena una clave nueva igual que la anterior pero dejando esa pregunta **en blanco** y escanéala: sustituye a la anterior y las notas se recalculan sobre una pregunta menos. |
+| Escaneo con la fotocopiadora | Escanea **en escala de grises** (no en blanco y negro): en blanco y negro se pierden las marcas a lápiz y en tinta clara. |
+| Marcas a lápiz que salen en blanco | Pide lápiz **2B** bien marcado, o bolígrafo negro o azul oscuro. Revisa las hojas con ⚠. |
 | *Windows protegió su PC* | **Más información → Ejecutar de todas formas**. |
 | *Falta el archivo…* (instalador) | No has descomprimido el ZIP: clic derecho → **Extraer todo**. |
 | *No se han podido descargar los componentes* | La red del centro puede bloquear las descargas. Prueba en otra red o usa la versión web. |

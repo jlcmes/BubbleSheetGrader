@@ -1,6 +1,6 @@
-/* Corrector Hoja de Burbujas · versión web 1.4 (interfaz) */
+/* Corrector Hoja de Burbujas · versión web 1.5 (interfaz) */
 'use strict';
-const VERSION = '1.4';
+const VERSION = '1.5';
 const $ = s => document.querySelector(s);
 const STORE = 'omr-sesion-v1';
 
@@ -239,7 +239,7 @@ function render() {
   const errs = S.sheets.filter(s => s.role === 'error');
   $('#errors').innerHTML = errs.map(s => `<div class="row"><div class="num e">!</div><div class="main"><div class="t">No se ha podido leer</div><div class="s">${esc(s.label)}: ${esc(s.res.error)}</div></div><button class="ghost" data-del="${s.id}">Quitar</button></div>`).join('');
   // estadísticas
-  const notas = rows.map(r => r.nota).filter(n => n != null);
+  const notas = rows.filter(r => !r.enBlanco).map(r => r.nota).filter(n => n != null);   // las hojas en blanco no cuentan en la media
   $('#stats').hidden = !notas.length;
   if (notas.length) {
     const media = notas.reduce((a, b) => a + b, 0) / notas.length;
@@ -391,7 +391,17 @@ async function buildExcel() {
   ws.addRow(head);
   ws.getRow(1).eachCell(c => { c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF222222' } }; c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; });
   const colors = { ok: 'FFC6EFCE', bad: 'FFFFC7CE', blank: 'FFEDEDED' };
-  for (const r of rows) {
+  // una fila «No presentado» por cada nº de hoja que falta: al pegar la columna Nota junto a la lista no se descuadra
+  const nums = new Set(rows.map(r => r.hoja).filter(h => h));
+  const all = rows.slice();
+  if (nums.size) {
+    const lo = Math.min(...nums), pack = Math.floor((lo - 1) / 30) * 30 + 1, start = lo - pack <= 3 ? pack : lo;   // faltan los primeros de la lista
+    for (let h = start; h <= Math.max(...nums); h++) if (!nums.has(h))
+      all.push({ hoja: h, modelo: '', nia: '', codigo: '', aciertos: null, fallos: null, blanco: null, nota: null,
+        revisar: ['No presentado'], archivo: '', respuestas: {}, detalle: {}, dudas: {}, manual: {}, falta: true, id: 0 });
+    all.sort((a, b) => (a.hoja == null) - (b.hoja == null) || (a.hoja || 0) - (b.hoja || 0) || a.id - b.id);
+  }
+  for (const r of all) {
     const man = Object.keys(r.manual || {});
     const vals = [r.hoja, '', r.modelo, r.nia, r.codigo, r.aciertos, r.fallos, r.blanco, r.nota,
       r.revisar.concat(man.length ? ['corregidas a mano: ' + man.join(', ')] : []).join('; '), r.archivo];
@@ -403,7 +413,8 @@ async function buildExcel() {
       if (r.dudas[q]) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFEB9C' } };
       c.alignment = { horizontal: 'center' };
     }
-    if (r.revisar.length) row.getCell(10).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFEB9C' } };
+    if (r.falta) { for (let c = 1; c <= 11; c++) row.getCell(c).font = { italic: true, color: { argb: 'FF888888' } }; }
+    else if (r.revisar.length) row.getCell(10).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFEB9C' } };
     row.getCell(9).numFmt = '0.00'; row.getCell(9).font = { bold: true };
   }
   [8, 26, 8, 11, 9, 9, 8, 9, 7, 40, 24].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
@@ -425,6 +436,8 @@ async function buildExcel() {
    ['Alumno/a', 'rellénala con tu lista de correspondencias Nº de hoja → alumno'],
    ['Tachadas', 'una burbuja rellena con una X grande encima no cuenta'],
    ['Varias correctas', 'si la clave tiene varias, hay que marcar exactamente esas'],
+   ['No presentado', 'nº de hoja que falta entre los leídos: se deja la fila para que la lista no se descuadre'],
+   ['Hoja en blanco', 'sin ninguna respuesta: nota 0, avisada y fuera de la media, por si el alumno/a no se presentó'],
    ['Versión', 'Corrector Hoja de Burbujas (web) v' + VERSION]].forEach(l => lg.addRow(l));
   lg.getColumn(1).width = 16; lg.getColumn(2).width = 90;
   const buf = await wb.xlsx.writeBuffer();

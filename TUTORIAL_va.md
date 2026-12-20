@@ -45,15 +45,20 @@ En el **full sense número**, emplena les respostes correctes de les 20 pregunte
 
 - Les preguntes que deixes en blanc **no compten**: ací, només compten les 20 primeres.
 - Amb un sol model, **no marques res a MODEL**.
-- Si una pregunta té diverses respostes correctes, marca-les totes.
+- Si marques **diverses respostes** en una pregunta de la clau, l'alumne ha de marcar **exactament les mateixes** per a encertar-la. Si vols que valga qualsevol d'elles, no es pot: millor anul·la la pregunta (mira *Problemes freqüents*).
+- Totes les preguntes valen el mateix.
 
 ## Pas 3 · L'examen
 
-Reparteix els fulls numerats. Cada alumne escriu el seu nom (o només el NIA, si vols corregir de manera anònima) i emplena les respostes. Per a canviar una resposta, ha de ratllar la marcada amb una **X gran** i emplenar la nova.
+Reparteix els fulls numerats. Cada alumne escriu el seu nom i respon **emplenant la bombolla sencera** (si encercla la lletra o posa un ✓, no es llig bé). Per a canviar una resposta, ha de ratllar la marcada amb una **X gran** i emplenar la nova. Amb llapis, que siga **2B** i ben marcat.
+
+> 💡 **Truc per a passar les notes en un minut:** dona a cada alumne el full amb **el seu número de llista** (l'ordre d'ITACA o d'Aules). El programa identifica cada full pel seu **número** (el nom escrit a mà no el llig), així que l'Excel eixirà ja en l'ordre de la teua llista. Si falta algú, la seua fila ix com a **No presentado** i la llista no es descuadra.
+
+El **NIA** i el **codi d'examen** són **opcionals**: si no els uses, digues que els deixen en blanc.
 
 ![Full de l'alumna núm. 1 emplenat](tutorial/ej_alumne_va.png)
 
-> Si corregiràs de manera anònima, apunta quin número de full rep cada alumne.
+> Si no uses el truc del número de llista, apunta quin número de full rep cada alumne.
 
 ## Pas 4 · Obri la versió web al mòbil
 
@@ -109,7 +114,7 @@ Toca un full de la llista per a veure'l amb les marques en colors: **verd** bé,
 
 <p align="center"><img src="tutorial/web_07_revision.png" alt="Revisió del full 3" width="320"></p>
 
-Si un full apareix amb **⚠ revisar** (ratllades, marques fluixes, model sense marcar…), comprova'l ací abans de donar la nota per bona.
+Si un full apareix amb **⚠ revisar** (ratllades, marques fluixes, lletres encerclades, model sense marcar…), comprova'l ací abans de donar la nota per bona. Per a les preguntes dubtoses apareixen uns botons **A B C D / En blanco**: mira la imatge, toca la resposta que val i la nota es recalcula sola (en l'Excel queda anotat com a *corregidas a mano*).
 
 ## Pas 10 · Descarrega l'Excel
 
@@ -120,17 +125,22 @@ Baix tens **⬇ Excel** per a descarregar-lo i **Compartir** per a enviar-lo per
 ![Excel de resultats de l'exemple](tutorial/web_09_excel.png)
 
 - Una fila per full, ordenada per **número de full**.
+- Si falta algun número, ix la seua fila com a **No presentado**: així pots copiar la columna **Nota** i pegar-la al costat de la teua llista sense que es descuadre.
 - La columna **Alumno/a** està buida perquè hi pegues la teua llista (número de full → alumne).
+- Un full **sense cap resposta** ix amb un 0 i l'avís *hoja en blanco (¿no presentado?)*, i no compta en la mitjana.
 - Cada pregunta està acolorida: **verd** bé, **roig** malament, **gris** en blanc, **groc** revisar.
 - Les pestanyes **Claves** i **Leyenda** recullen la clau i com es calcula la nota.
+- **Guarda l'Excel:** és la teua prova si hi ha una reclamació (es veu cada resposta de l'alumne i la clau usada).
+- L'Excel té dades personals i notes: guarda'l en el OneDrive o en l'Aules del centre, **no l'envies per WhatsApp** ni el deixes en un Drive personal.
 
-Per a corregir un altre grup, prem **Nueva**. Si tanques el navegador a mitjan correcció, es recupera quan tornes a obrir la pàgina.
+Per a corregir un altre grup, prem **Nueva**. Si tanques el navegador a mitjan correcció, es recupera quan tornes a obrir la pàgina (les notes sí; les imatges per a revisar, no).
 
 ## Si hi ha diversos models d'examen
 
 1. Emplena **una clau per model** (en fulls sense número) i marca en cadascuna la seua bombolla de **MODEL** (A, B, C o D).
 2. L'alumnat marca en el seu full el **MODEL** del seu examen.
 3. Escaneja primer totes les claus i després els exàmens. Cada examen es corregeix amb la clau del seu model.
+4. Si t'oblides d'una clau, els fulls d'eixe model ixen amb l'avís *no hay clave del modelo X* (o *modelo B, pero solo hay clave del modelo A*). Escaneja la clau que falta i es corregeixen sols.
 
 ---
 
@@ -142,7 +152,7 @@ Per a corregir un altre grup, prem **Nueva**. Si tanques el navegador a mitjan c
 
 No cal saber d'informàtica ni ser administrador de l'equip.
 
-1. Descarrega **`CorrectorHojaBurbujas_v1.4_Windows.zip`** des de [Releases](https://github.com/jlcmes/HojasTestBurbujas/releases).
+1. Descarrega **`CorrectorHojaBurbujas_Windows.zip`** des de [Releases](https://github.com/jlcmes/HojasTestBurbujas/releases).
 2. Clic dret sobre el ZIP → **Extrau-ho tot…** → **Extrau**. És important descomprimir-lo: si l'obris sense extraure'l, no funciona.
 3. En la carpeta extreta, fes doble clic en **`Instalar_Windows.bat`**.
    - Si apareix «Windows ha protegit l'equip» (*Windows protegió su PC*), prem **Més informació** i després **Executa igualment**.
@@ -224,6 +234,11 @@ python3 corrector_omr.py --todo escaneig_complet.pdf -o notes.xlsx
 | *no hay clave del modelo X* / *Hay dos claves del modelo X* | Falta la clau d'eixe model, o dues claus tenen el mateix MODEL marcat. |
 | *ver preguntas …* | Ratllades o marques fluixes: comprova-les en la revisió. |
 | Número de full buit | No s'ha llegit el QR; la nota sí que es calcula. |
+| *modelo B, pero solo hay clave del modelo A* | Falta la clau del model B: escaneja-la i el full es corregeix sol. |
+| *hoja en blanco (¿no presentado?)* | El full no té cap resposta. Si l'alumne no va fer l'examen, lleva'l. |
+| Vull **anul·lar una pregunta** | Emplena una clau nova igual que l'anterior però deixant eixa pregunta **en blanc** i escaneja-la: substituïx l'anterior i les notes es recalculen sobre una pregunta menys. |
+| Escaneig amb la fotocopiadora | Escaneja **en escala de grisos** (no en blanc i negre): en blanc i negre es perden les marques amb llapis i amb tinta clara. |
+| Marques amb llapis que ixen en blanc | Demana llapis **2B** ben marcat, o bolígraf negre o blau fosc. Revisa els fulls amb ⚠. |
 | «Windows ha protegit l'equip» | **Més informació → Executa igualment**. |
 | *Falta el archivo…* (instal·lador) | No has descomprimit el ZIP: clic dret → **Extrau-ho tot**. |
 | *No se han podido descargar los componentes* | La xarxa del centre pot bloquejar les descàrregues. Prova en una altra xarxa o usa la versió web. |

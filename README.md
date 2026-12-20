@@ -22,8 +22,8 @@ Unas **hojas de respuestas** para exámenes tipo test en papel y un **corrector 
 
 1. **Imprime las hojas**
    - Para **la clave** (tus respuestas correctas): la hoja **sin número** → [Hoja_respuestas_80.pdf](Hoja_respuestas_80.pdf)
-   - Para **los alumnos**: las hojas **numeradas** → [Hojas_numeradas_ABCD_001-030.pdf](Hojas_numeradas_ABCD_001-030.pdf) (una por alumno y 2 o 3 de reserva)
-   - ¿5 opciones o en valenciano? Descarga [todas las hojas](https://github.com/jlcmes/HojasTestBurbujas/releases/download/v1.4/Hojas_respuestas_v1.4_PDF.zip).
+   - Para **los alumnos**: las hojas **numeradas** → [Hojas_numeradas_ABCD_001-030.pdf](Hojas_numeradas_ABCD_001-030.pdf) (una por alumno: mejor la de **su número de lista**, así el Excel sale en el orden de tu lista)
+   - ¿5 opciones o en valenciano? Descarga [todas las hojas](https://github.com/jlcmes/HojasTestBurbujas/releases/latest/download/Hojas_respuestas_PDF.zip).
 2. **Rellena la clave** con las respuestas correctas y **haz el examen** con los alumnos.
 3. **Abre el corrector en el móvil:** escanea el QR de arriba. Pulsa **Escáner continuo**, enfoca la clave y después ve pasando los exámenes: cada hoja se lee sola y ves su nota.
 4. **Descarga el Excel** con todas las notas.
@@ -36,7 +36,7 @@ Un ejemplo completo con capturas, de principio a fin: **[leer el tutorial](TUTOR
 
 Es útil si escaneas los exámenes con la fotocopiadora.
 
-- **Windows:** descarga el [instalador](https://github.com/jlcmes/HojasTestBurbujas/releases/download/v1.4/CorrectorHojaBurbujas_v1.4_Windows.zip), descomprímelo (clic derecho → *Extraer todo*) y haz doble clic en **Instalar_Windows.bat**. Te deja en el Escritorio el acceso directo **Corrector Hoja de Burbujas**.
+- **Windows:** descarga el [instalador](https://github.com/jlcmes/HojasTestBurbujas/releases/latest/download/CorrectorHojaBurbujas_Windows.zip), descomprímelo (clic derecho → *Extraer todo*) y haz doble clic en **Instalar_Windows.bat**. Te deja en el Escritorio el acceso directo **Corrector Hoja de Burbujas**.
 - **LliureX / Linux / Mac:** ver la [segunda parte del tutorial](TUTORIAL.md#parte-2--uso-avanzado-en-el-ordenador).
 
 ### Preguntas frecuentes
@@ -65,8 +65,8 @@ Uns **fulls de respostes** per a exàmens tipus test en paper i un **corrector a
 
 1. **Imprimeix els fulls**
    - Per a **la clau** (les teues respostes correctes): el full **sense número** → [Full_respostes_80_ABCD.pdf](Full_respostes_80_ABCD.pdf)
-   - Per a **l'alumnat**: els fulls **numerats** → [Fulls_numerats_ABCD_001-030.pdf](Fulls_numerats_ABCD_001-030.pdf) (un per alumne i 2 o 3 de reserva)
-   - Vols 5 opcions o en castellà? Descarrega [tots els fulls](https://github.com/jlcmes/HojasTestBurbujas/releases/download/v1.4/Hojas_respuestas_v1.4_PDF.zip).
+   - Per a **l'alumnat**: els fulls **numerats** → [Fulls_numerats_ABCD_001-030.pdf](Fulls_numerats_ABCD_001-030.pdf) (un per alumne: millor el del **seu número de llista**, així l'Excel ix en l'ordre de la teua llista)
+   - Vols 5 opcions o en castellà? Descarrega [tots els fulls](https://github.com/jlcmes/HojasTestBurbujas/releases/latest/download/Hojas_respuestas_PDF.zip).
 2. **Emplena la clau** amb les respostes correctes i **fes l'examen** amb l'alumnat.
 3. **Obri el corrector al mòbil:** escaneja el QR de dalt. Prem **Escáner continuo**, enfoca la clau i després ves passant els exàmens: cada full es llig tot sol i en veus la nota.
 4. **Descarrega l'Excel** amb totes les notes.
@@ -81,7 +81,7 @@ Un exemple complet amb captures, de principi a fi: **[llegir el tutorial](TUTORI
 
 És útil si escanejes els exàmens amb la fotocopiadora.
 
-- **Windows:** descarrega l'[instal·lador](https://github.com/jlcmes/HojasTestBurbujas/releases/download/v1.4/CorrectorHojaBurbujas_v1.4_Windows.zip), descomprimeix-lo (clic dret → *Extrau-ho tot*) i fes doble clic en **Instalar_Windows.bat**. Et deixa a l'Escriptori l'accés directe **Corrector Hoja de Burbujas**.
+- **Windows:** descarrega l'[instal·lador](https://github.com/jlcmes/HojasTestBurbujas/releases/latest/download/CorrectorHojaBurbujas_Windows.zip), descomprimeix-lo (clic dret → *Extrau-ho tot*) i fes doble clic en **Instalar_Windows.bat**. Et deixa a l'Escriptori l'accés directe **Corrector Hoja de Burbujas**.
 - **LliureX / Linux / Mac:** mira la [segona part del tutorial](TUTORIAL_va.md#part-2--ús-avançat-a-lordinador).
 
 ### Preguntes freqüents
@@ -139,6 +139,7 @@ python3 numbered.py 30 1 va 5          # 30 fulls numerats (valencià, A–E)
 
 ### Historial de versiones
 
+**v1.5**: revisión a fondo (visión artificial, profesorado y usabilidad). Lee lápiz 2B y tinta azul clara, hojas con una esquina tapada, papel curvado y fotos movidas; avisa de letras rodeadas, hojas en blanco, NIA incompleto y modelo sin clave; filas «No presentado» en el Excel; corrección a mano de preguntas dudosas en la web; muchos arreglos del corrector de escritorio y del instalador; instrucciones de la hoja más claras.
 **v1.4**: versión web para el móvil (`docs/`), con escáner continuo, fotos y PDF, Excel, instalable y sin conexión. Corregido el campo de penalización «Otro…». Tutoriales en castellano y valenciano.
 **v1.2**: instalador para Windows con acceso directo y desinstalador; el corrector se cierra solo al cerrar la pestaña.
 **v1.1**: esquinas ArUco, QR, modelos A–D, corrector con clave aparte o mezclada, penalizaciones y Excel; packs numerados en castellano y valenciano.
