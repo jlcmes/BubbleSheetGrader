@@ -29,7 +29,7 @@ let msgId = 1;
 worker.onmessage = e => {
   const m = e.data;
   if (m.type === 'ready') { workerReady = true; $('#loading').hidden = true; return; }
-  if (m.type === 'fatal') { $('#loading').className = 'banner err'; $('#loading').textContent = 'No se ha podido cargar el lector: ' + m.error; return; }
+  if (m.type === 'fatal') { $('#loading').className = 'banner err'; $('#loading').textContent = 'No se ha podido cargar el lector (' + m.error + '). Recarga la página con conexión a internet; si sigue fallando, actualiza Chrome o Safari.'; return; }
   const p = pending.get(m.id);
   if (p) { pending.delete(m.id); p(m); }
 };
@@ -46,6 +46,26 @@ function toast(msg, ms) {
   const t = $('#toast');
   t.textContent = msg; t.style.display = 'block';
   clearTimeout(toast._t); toast._t = setTimeout(() => { t.style.display = 'none'; }, ms || 2600);
+}
+function toastUndo(msg, undo) {
+  const t = $('#toast');
+  t.textContent = msg + ' ';
+  const b = document.createElement('button'); b.textContent = 'Deshacer';
+  b.onclick = () => { t.style.display = 'none'; undo(); };
+  t.appendChild(b); t.style.display = 'block';
+  clearTimeout(toast._t); toast._t = setTimeout(() => { t.style.display = 'none'; }, 7000);
+}
+// mensajes de error comprensibles para quien no es técnico, con qué hacer
+function friendlyError(msg) {
+  const m = String(msg || '');
+  if (/Repite la foto|Usa JPG|Vuelve a escanearlo/.test(m)) return m;
+  if (/could not be decoded|decode|InvalidStateError|not supported/i.test(m))
+    return 'no es una foto ni un PDF que se pueda abrir. Usa JPG, PNG o PDF (en iPhone: Ajustes › Cámara › Formatos › Más compatible).';
+  if (/InvalidPDF|PDF|password/i.test(m) && !/esquinas/.test(m))
+    return 'el PDF está dañado o protegido con contraseña. Vuelve a escanearlo o expórtalo de nuevo.';
+  if (/esquinas/.test(m))
+    return m + '. Repite la foto con las 4 esquinas negras dentro, buena luz y la hoja plana.';
+  return m;
 }
 function busy(msg) { const b = $('#busy'); b.textContent = msg || ''; b.style.display = msg ? 'block' : 'none'; }
 const fmt = n => n == null ? '—' : String(n.toFixed(2)).replace('.', ',').replace(/,00$/, '').replace(/(,\d)0$/, '$1');
@@ -74,7 +94,7 @@ function enqueue(label, getCanvas) {
       const m = await ask('read', { width: img.width, height: img.height, data: img.data.buffer }, [img.data.buffer]);
       addSheet(label, m.res);
     } catch (err) {
-      addSheet(label, { error: 'no se ha podido abrir: ' + (err && err.message || err) });
+      addSheet(label, { error: String(err && err.message || err) });
     } finally {
       queued--;
       busy(queued ? `Leyendo hojas… quedan ${queued}` : '');
@@ -85,8 +105,11 @@ function enqueue(label, getCanvas) {
 
 async function addFiles(files) {
   for (const f of files) {
-    if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) await addPdf(f);
-    else enqueue(f.name, async () => {
+    if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
+      try { await addPdf(f); }
+      catch (err) { addSheet(f.name, { error: friendlyError('PDF ' + (err && (err.name || err.message) || err)) }); }
+      finally { busy(queued ? `Leyendo hojas… quedan ${queued}` : ''); }
+    } else enqueue(f.name, async () => {
       const bmp = await createImageBitmap(f, { imageOrientation: 'from-image' });
       const c = canvasFrom(bmp, bmp.width, bmp.height, 3200);
       bmp.close && bmp.close();
@@ -122,6 +145,7 @@ async function addPdf(file) {
 
 function addSheet(label, res) {
   const id = S.nextId++;
+  if (res.error) res.error = friendlyError(res.error);
   let role = res.error ? 'error' : (res.tiene_qr ? 'alumno' : 'clave');
   if (res.revision) {
     const { w, h, data, scale } = res.revision;
@@ -152,9 +176,15 @@ function addSheet(label, res) {
 }
 
 function removeSheet(id, silent) {
-  S.sheets = S.sheets.filter(s => s.id !== id);
-  const r = revImages.get(id); if (r) { URL.revokeObjectURL(r.url); revImages.delete(id); }
-  if (!silent) { save(); render(); }
+  const idx = S.sheets.findIndex(s => s.id === id); if (idx < 0) return;
+  const [gone] = S.sheets.splice(idx, 1);
+  const r = revImages.get(id); revImages.delete(id);
+  if (silent) { if (r) URL.revokeObjectURL(r.url); return; }
+  save(); render();
+  // quitar por error no debe obligar a volver a fotografiar la hoja
+  toastUndo(gone.role === 'clave' ? 'Clave quitada.' : gone.role === 'error' ? 'Aviso quitado.' : `Hoja ${gone.res.hoja != null ? gone.res.hoja : ''} quitada.`, () => {
+    S.sheets.splice(Math.min(idx, S.sheets.length), 0, gone); if (r) revImages.set(id, r); save(); render();
+  });
 }
 
 // ------------------------------------------------------------------ corrección
@@ -172,7 +202,7 @@ function gradeAll() {
   const rows = S.sheets.filter(s => s.role === 'alumno').map(s => {
     const r = keys ? OMR.gradeSheet(s.res, keys, S.penalty)
       : { hoja: s.res.hoja, modelo: s.res.modelo, nia: s.res.nia, codigo: s.res.codigo, nota: null, aciertos: null, fallos: null, blanco: null, revisar: [...(s.res.avisos || [])], detalle: {}, clave: null };
-    return Object.assign(r, { id: s.id, archivo: s.label, respuestas: s.res.respuestas, dudas: s.res.dudas || {} });
+    return Object.assign(r, { id: s.id, archivo: s.label, respuestas: s.res.respuestas, dudas: s.res.dudas || {}, manual: s.res.manual || {} });
   });
   rows.sort((a, b) => (a.hoja == null) - (b.hoja == null) || (a.hoja || 0) - (b.hoja || 0) || a.id - b.id);
   return { keys, err, rows };
@@ -188,21 +218,24 @@ function render() {
     const n = Object.values(s.res.respuestas || {}).filter(Boolean).length;
     const cur = s.model != null ? s.model : (OMR.MODELS.includes(s.res.modelo) ? s.res.modelo : '');
     const opts = ['', 'A', 'B', 'C', 'D'].map(m => `<option value="${m}" ${cur === m ? 'selected' : ''}>${m ? 'Modelo ' + m : 'Único / sin modelo'}</option>`).join('');
-    return `<div class="row" data-id="${s.id}"><div class="num k">✓</div><div class="main"><div class="t">${n} preguntas</div><div class="s">${s.res.opciones} opciones · ${esc(s.label)}</div></div>
-      <select data-model="${s.id}">${opts}</select></div>`;
+    return `<div class="row" data-id="${s.id}" tabindex="0" role="button" aria-label="Ver clave ${esc(s.label)}"><div class="num k">✓</div><div class="main"><div class="t">${n} preguntas</div><div class="s">${s.res.opciones} opciones · ${esc(s.label)}</div></div>
+      <select data-model="${s.id}" aria-label="Modelo de esta clave">${opts}</select></div>`;
   }).join('') : '<div class="empty">Aún no hay ninguna clave. Fotografía la hoja sin número con las respuestas correctas.</div>';
-  $('#keyErr').hidden = !err; $('#keyErr').textContent = err ? '⚠ ' + err : '';
+  $('#keyErr').hidden = !err;
+  $('#keyErr').textContent = err ? '⚠ ' + err + (/MODELO/.test(err) ? '. Elige su modelo en el desplegable de la clave o quita la que sobra (tócala y «Quitar»).'
+    : /dos claves/.test(err) ? '. Cambia el modelo de una de ellas en su desplegable o quita la que sobra.' : '') : '';
   // resultados
   $('#resCount').textContent = rows.length ? ` (${rows.length})` : '';
   $('#results').innerHTML = rows.length ? rows.map(r => {
     const cls = r.nota == null ? '' : (r.nota >= 5 ? 'apr' : 'sus');
-    const sub = r.nota == null ? (keys ? 'sin clave para este modelo' : 'falta la clave')
+    const sub = r.nota == null ? (keys ? 'sin clave para este modelo: añade la clave de ese modelo' : err ? 'sin nota: revisa el aviso rojo de la clave' : 'sin nota: falta la clave (la hoja sin número)')
       : `${r.aciertos} bien · ${r.fallos} mal · ${r.blanco} en blanco`;
-    return `<div class="row" data-open="${r.id}"><div class="num">${r.hoja != null ? r.hoja : '?'}</div><div class="main">
+    return `<div class="row" data-open="${r.id}" tabindex="0" role="button" aria-label="Revisar hoja ${r.hoja != null ? r.hoja : 'sin número'}, nota ${fmt(r.nota)}"><div class="num">${r.hoja != null ? r.hoja : '?'}</div><div class="main">
       <div class="t">${r.modelo ? '<span class="badge">Modelo ' + esc(r.modelo) + '</span>' : ''}${r.nia ? '<span class="badge">NIA ' + esc(r.nia) + '</span>' : ''}</div>
       <div class="s">${sub}</div>${r.revisar.length ? `<div class="warn">⚠ ${esc(r.revisar.join('; '))}</div>` : ''}</div>
       <div class="nota ${cls}">${fmt(r.nota)}</div></div>`;
   }).join('') : '<div class="empty">Cuando añadas exámenes, aquí aparecerán las notas. Toca una hoja para revisarla.</div>';
+  if (!rows.length && kl.length) $('#results').innerHTML = '<div class="empty">Clave lista. Ahora añade los exámenes (hojas numeradas).</div>';
   const errs = S.sheets.filter(s => s.role === 'error');
   $('#errors').innerHTML = errs.map(s => `<div class="row"><div class="num e">!</div><div class="main"><div class="t">No se ha podido leer</div><div class="s">${esc(s.label)}: ${esc(s.res.error)}</div></div><button class="ghost" data-del="${s.id}">Quitar</button></div>`).join('');
   // estadísticas
@@ -223,6 +256,9 @@ document.addEventListener('change', e => {
     if (s) { s.model = t.value; save(); render(); }
   }
 });
+document.addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[data-open], #keys .row')) { e.preventDefault(); e.target.click(); }
+});
 document.addEventListener('click', e => {
   const del = e.target.closest('[data-del]'); if (del) { removeSheet(+del.dataset.del); return; }
   const op = e.target.closest('[data-open]'); if (op) openReview(+op.dataset.open);
@@ -236,8 +272,8 @@ function readPenalty() {
   try {
     S.penalty = OMR.parsePenalty(v === 'otro' ? ($('#pother').value || '0') : v);
     S.penCode = v === 'otro' ? 'otro:' + $('#pother').value : v;
-    $('#pother').style.borderColor = '';
-  } catch (e) { $('#pother').style.borderColor = '#c0392b'; return; }
+    $('#pother').style.borderColor = ''; $('#potherErr').hidden = true; $('#pother').removeAttribute('aria-invalid');
+  } catch (e) { $('#pother').style.borderColor = '#c0392b'; $('#potherErr').hidden = false; $('#pother').setAttribute('aria-invalid', 'true'); return; }
   save(); render();
 }
 document.querySelectorAll('input[name=p]').forEach(r => r.addEventListener('change', () => { readPenalty(); if (r.value === 'otro' && r.checked) $('#pother').focus(); }));
@@ -262,6 +298,7 @@ function openReview(id) {
   $('#revInfo').innerHTML = s.role === 'clave' ? `<p class="hint">${esc(s.label)}</p>` :
     `<p><b style="font-size:22px">${fmt(row && row.nota)}</b> ${row && row.nota != null ? `· ${row.aciertos} bien, ${row.fallos} mal, ${row.blanco} en blanco` : ''}</p>
      <p class="hint">${esc(s.label)}${row && row.revisar.length ? '<br><span class="warn">⚠ ' + esc(row.revisar.join('; ')) + '</span>' : ''}</p>`;
+  renderFix(s);
   const img = revImages.get(id);
   const cv = $('#revCanvas');
   $('#revNoImg').hidden = !!img; cv.hidden = !img;
@@ -292,6 +329,39 @@ function openReview(id) {
   }
   $('#dlgRev').showModal();
 }
+// corrección a mano de las preguntas dudosas o tachadas: el profesor decide y la nota se recalcula
+function renderFix(s) {
+  const box = $('#revFix');
+  const qs = s.role === 'error' ? [] : [...new Set([...Object.keys(s.res.dudas || {}), ...Object.keys(s.res.manual || {})])].sort((a, b) => a - b);
+  if (!qs.length) { box.innerHTML = ''; return; }
+  const letters = 'ABCDE'.slice(0, s.res.opciones || 4).split('');
+  box.innerHTML = `<div class="fix"><b>Revisa estas preguntas</b><div class="hint" style="margin:2px 0 0">Mira la imagen de abajo y toca la respuesta que vale para cada pregunta. La nota se recalcula sola.</div>` +
+    qs.map(q => {
+      const cur = (s.res.respuestas || {})[q] || '';
+      const why = (s.res.dudas || {})[q] || (s.res.manual && s.res.manual[q] ? 'corregida a mano' : '');
+      return `<div class="q"><b>P${q}</b>${letters.map(L => `<button type="button" data-fix="${q}" data-l="${L}" class="${cur.includes(L) ? 'on' : ''}" aria-pressed="${cur.includes(L)}">${L}</button>`).join('')}
+        <button type="button" data-fix="${q}" data-l="" style="min-width:auto;padding:8px 10px" class="${cur ? '' : 'on'}" aria-pressed="${!cur}">En blanco</button>
+        <span class="hint" style="margin:0">${esc(why)}</span></div>`;
+    }).join('') + '</div>';
+}
+$('#revFix').addEventListener('click', e => {
+  const b = e.target.closest('[data-fix]'); if (!b) return;
+  const s = S.sheets.find(x => x.id === revId); if (!s) return;
+  const q = b.dataset.fix, L = b.dataset.l;
+  let cur = (s.res.respuestas[q] || '');
+  // un toque = esa es la respuesta; solo se acumulan varias letras en la clave o si la clave de esa pregunta tiene varias
+  const row = s.role === 'alumno' ? gradeAll().rows.find(r => r.id === s.id) : null;
+  const multi = s.role === 'clave' || (row && row.clave && (row.clave[q] || '').length > 1);
+  cur = !L ? '' : multi ? (cur.includes(L) ? cur.replace(L, '') : [...cur + L].sort().join('')) : L;
+  s.res.manual = s.res.manual || {};
+  if (s.res.dudas && s.res.dudas[q]) { s.res.manual[q] = s.res.dudas[q]; delete s.res.dudas[q]; }
+  else if (!s.res.manual[q]) s.res.manual[q] = 'corregida a mano';
+  s.res.respuestas[q] = cur;
+  if (s.res.marcas && s.res.marcas[q]) s.res.marcas[q] = [cur.split(''), [], []];
+  save(); render();
+  const y = $('#dlgRev').querySelector('.dlg-b').scrollTop;
+  openReview(s.id); $('#dlgRev').querySelector('.dlg-b').scrollTop = y;
+});
 $('#revClose').onclick = () => $('#dlgRev').close();
 $('#revDel').onclick = () => { if (revId != null) { removeSheet(revId); $('#dlgRev').close(); } };
 $('#revRole').onclick = () => {
@@ -320,7 +390,9 @@ async function buildExcel() {
   ws.getRow(1).eachCell(c => { c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF222222' } }; c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; });
   const colors = { ok: 'FFC6EFCE', bad: 'FFFFC7CE', blank: 'FFEDEDED' };
   for (const r of rows) {
-    const vals = [r.hoja, '', r.modelo, r.nia, r.codigo, r.aciertos, r.fallos, r.blanco, r.nota, r.revisar.join('; '), r.archivo];
+    const man = Object.keys(r.manual || {});
+    const vals = [r.hoja, '', r.modelo, r.nia, r.codigo, r.aciertos, r.fallos, r.blanco, r.nota,
+      r.revisar.concat(man.length ? ['corregidas a mano: ' + man.join(', ')] : []).join('; '), r.archivo];
     for (let q = 1; q <= nq; q++) vals.push((r.respuestas || {})[q] || '');
     const row = ws.addRow(vals);
     for (let q = 1; q <= nq; q++) {
@@ -359,6 +431,7 @@ async function buildExcel() {
   return new File([buf], name, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
 }
 $('#btnExcel').onclick = async () => {
+  if (queued && !confirm(`Aún quedan ${queued} hojas por leer y no saldrán en el Excel. ¿Descargarlo ya?`)) return;
   busy('Preparando el Excel…');
   try {
     const f = await buildExcel();
@@ -368,6 +441,7 @@ $('#btnExcel').onclick = async () => {
   busy('');
 };
 $('#btnShare').onclick = async () => {
+  if (queued && !confirm(`Aún quedan ${queued} hojas por leer y no saldrán en el Excel. ¿Compartirlo ya?`)) return;
   busy('Preparando el Excel…');
   try {
     const f = await buildExcel();
@@ -393,6 +467,8 @@ $('#helpClose').onclick = () => $('#dlgHelp').close();
 // arrastrar y soltar (en ordenador)
 document.addEventListener('dragover', e => e.preventDefault());
 document.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files.length) addFiles([...e.dataTransfer.files]); });
+// avisar antes de cerrar o recargar si todavía hay hojas en cola (se perderían sin aviso)
+window.addEventListener('beforeunload', e => { if (queued) { e.preventDefault(); e.returnValue = ''; } });
 
 // ------------------------------------------------------------------ escáner continuo
 const scan = { stream: null, running: false, stable: 0, waitRemoval: false, count: 0, timer: null };
@@ -401,7 +477,15 @@ async function startScan() {
   try {
     scan.stream = await navigator.mediaDevices.getUserMedia({ audio: false,
       video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } } });
-  } catch (e) { toast('No se ha podido abrir la cámara: ' + e.message, 4000); return; }
+  } catch (e) {
+    const n = e && e.name;
+    toast(n === 'NotAllowedError' || n === 'SecurityError'
+      ? 'No hay permiso para usar la cámara. Actívalo en los ajustes del navegador (icono del candado › Permisos › Cámara) y vuelve a intentarlo, o usa «Hacer foto».'
+      : n === 'NotFoundError' || n === 'OverconstrainedError' ? 'No se encuentra ninguna cámara. Usa «Fotos o PDF».'
+      : n === 'NotReadableError' ? 'La cámara está ocupada por otra aplicación. Ciérrala y vuelve a intentarlo.'
+      : 'No se ha podido abrir la cámara. Usa «Hacer foto» o «Fotos o PDF».', 7000);
+    return;
+  }
   const v = $('#video'); v.srcObject = scan.stream; await v.play().catch(() => {});
   $('#scan').style.display = 'flex';
   scan.running = true; scan.stable = 0; scan.waitRemoval = false; scan.count = 0;
@@ -449,12 +533,13 @@ async function captureScan() {
   } else { const v = $('#video'); const c = canvasFrom(v, v.videoWidth, v.videoHeight, 3200); canvasPromise = Promise.resolve(c); }
   const c = await canvasPromise;
   const before = S.nextId;
-  await enqueue('Cámara ' + new Date().toLocaleTimeString(), async () => c);
+  await enqueue('Cámara ' + new Date().toLocaleTimeString('es-ES'), async () => c);
   const s = S.sheets.find(x => x.id >= before);
   if (!s) return;
   try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
   beep(s.role === 'error' ? 300 : 880);
-  if (s.role === 'error') { scanMsg(`No se ha podido leer: ${esc(s.res.error)}<br>Vuelve a encuadrarla`); scan.waitRemoval = false; return; }
+  // en el escáner un fallo suele ser la hoja moviéndose: no se guarda en la lista, se vuelve a intentar
+  if (s.role === 'error') { removeSheet(s.id, true); save(); render(); scanMsg(`No se ha podido leer: ${esc(s.res.error)}<br>Vuelve a encuadrarla`); scan.waitRemoval = false; return; }
   scan.count++; $('#scanCount').textContent = `${scan.count} leídas`;
   if (s.role === 'clave') scanMsg(`<span class="big">Clave${s.res.modelo && s.res.modelo !== '?' ? ' · modelo ' + s.res.modelo : ''}</span>Retírala y pon el primer examen`);
   else {
@@ -483,5 +568,11 @@ $('#scanClose').onclick = stopScan;
   } catch (e) {}
   render();
   if (S.sheets.length) toast(`Recuperada la corrección anterior (${S.sheets.length} hojas)`);
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && window.isSecureContext) {
+    const hadSW = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadSW) toast('Hay una versión nueva del corrector. Se usará al recargar la página (no se pierde la corrección).', 6000);
+    });
+  }
 })();
