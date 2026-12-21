@@ -49,7 +49,7 @@ except (ImportError, AttributeError) as _e:             # mensaje claro en vez d
         input("Pulsa Enter para salir.")
     sys.exit(1)
 
-VERSION = "1.5"                             # versión del programa (las hojas siguen siendo la plantilla v1.1)
+VERSION = "1.6"                             # versión del programa (lee las hojas v1.1 y v1.2)
 HERE = Path(__file__).resolve().parent
 PPM = 10                                    # píxeles por mm de la hoja enderezada
 IMG_EXT = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".bmp", ".webp"}

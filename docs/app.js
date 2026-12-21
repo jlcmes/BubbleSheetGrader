@@ -1,6 +1,6 @@
-/* Corrector Hoja de Burbujas · versión web 1.5 (interfaz) */
+/* Corrector Hoja de Burbujas · versión web 1.6 (interfaz) */
 'use strict';
-const VERSION = '1.5';
+const VERSION = '1.6';
 const $ = s => document.querySelector(s);
 const STORE = 'omr-sesion-v1';
 

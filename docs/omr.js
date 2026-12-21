@@ -1,5 +1,5 @@
 /*
- * Núcleo OMR del Corrector Hoja de Burbujas (versión web 1.5).
+ * Núcleo OMR del Corrector Hoja de Burbujas (versión web 1.6).
  * Traducción a JavaScript del lector de corrector_omr.py: mismas marcas ArUco,
  * mismas coordenadas (layout_omr_v1.1_*.json) y mismos umbrales.
  * Funciona en un Web Worker (importScripts) y en Node (require) para las pruebas.
