@@ -63,6 +63,8 @@ CROSS_CORNER = 0.30                         # tinta en esquina = trazo de X
 INK_LEVEL = 170                             # tinta = más oscuro que el 170/255 (2/3) del papel de alrededor
 BG_KERNEL = 17                              # cierre morfológico (a 1/4) para quitar las marcas del fondo: 6,8 mm
 ARUCO_MM = 9.0                              # lado de las marcas ArUco
+# marcas de sincronismo a los lados de las 20 filas de respuestas (centro, mm): iguales en todas las plantillas
+TIMING_MM = [(x, 142.2 + 6.7 * r) for x in (11.5, 199.5) for r in range(20)]
 ALIGN_R = 40                                # búsqueda del ajuste fino de cada fila de burbujas: ±4 mm
 OUTSIDE_INK = 0.30                          # tinta alrededor de una burbuja vacía (rodeada, ✓...): dudosa
 
@@ -183,20 +185,105 @@ class SheetReader:
                 break
         return found
 
+    @staticmethod
+    def timing_candidates(gray):
+        """Manchas negras pequeñas y alargadas: candidatas a marcas de sincronismo (centro, ancho, alto)."""
+        h, w = gray.shape
+        scale = min(1.0, 1800 / max(h, w))
+        small = cv2.resize(gray, (round(w * scale), round(h * scale)), interpolation=cv2.INTER_AREA) if scale < 1 else gray
+        bw = cv2.adaptiveThreshold(small, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY_INV, 51, 25)
+        n, _, st, cen = cv2.connectedComponentsWithStats(bw)
+        out = []
+        for i in range(1, n):
+            x, y, ww, hh, a = st[i]
+            if 4 <= max(ww, hh) <= 80 and a >= 0.7 * ww * hh:
+                out.append((cen[i][0] / scale, cen[i][1] / scale, ww / scale, hh / scale))
+        return out
+
+    def rectify_timing(self, gray, found):
+        """Hoja con 1 o 2 esquinas fuera de la foto: endereza con las marcas que se ven y las 40 marcas de
+        sincronismo de los lados de las respuestas (se buscan donde las predice la última homografía)."""
+        ks = sorted(found)
+        src = [p for k in ks for p in found[k]]
+        dst = [p for k in ks for p in self.marker_mm(k)]
+        Mx, _ = cv2.findHomography(np.float32(src), np.float32(dst) * PPM, 0)
+        if Mx is None:
+            return None
+        cands = self.timing_candidates(gray)
+        if not cands:
+            return None
+        cpts = np.float32([(c[0], c[1]) for c in cands])
+        marks = np.float32(TIMING_MM)
+        # se empieza por las marcas cercanas a las esquinas que se ven (ahí la predicción es buena) y se va
+        # ampliando: así no se confunde una fila con la de al lado
+        centers = np.float32([np.mean(self.marker_mm(k), axis=0) for k in ks])
+        near = np.min(np.hypot(marks[:, None, 0] - centers[None, :, 0], marks[:, None, 1] - centers[None, :, 1]), axis=1)
+        ms = []
+        for reach in (45, 75, 110, 150, 400, 400):
+            inv = np.linalg.inv(Mx)
+            pred = cv2.perspectiveTransform((marks * PPM).reshape(-1, 1, 2), inv).reshape(-1, 2)
+            pred2 = cv2.perspectiveTransform(((marks + [0, 1]) * PPM).reshape(-1, 1, 2), inv).reshape(-1, 2)
+            mm = np.linalg.norm(pred2 - pred, axis=1)              # 1 mm de la hoja en la imagen, junto a cada marca
+            ms, ds, used = [], [], set()
+            for j, (px, py) in enumerate(pred):
+                if near[j] > reach:
+                    continue
+                d = np.hypot(cpts[:, 0] - px, cpts[:, 1] - py)
+                i = int(d.argmin())
+                cw, ch = cands[i][2] / mm[j], cands[i][3] / mm[j]          # tamaño en mm (la marca: 2,6 × 1,8)
+                if d[i] <= 2.6 * mm[j] and i not in used and 1.2 <= max(cw, ch) <= 4.5 and 0.8 <= min(cw, ch) <= 3.2:
+                    used.add(i)
+                    ms.append(cpts[i])
+                    ds.append(marks[j])
+            if len(ms) >= 4:
+                Mx, _ = cv2.findHomography(np.float32(src + ms), (np.float32(dst + ds)) * PPM, 0)
+                if Mx is None:
+                    return None
+        # hacen falta marcas de los DOS lados: con un solo lado la hoja puede quedar girada sin que se note
+        left = sum(1 for d in ds if d[0] < 105)
+        if left < 8 or len(ds) - left < 8:
+            return None
+        return Mx, len(ms)
+
     def rectify(self, gray):
         found = self.detect_markers(gray)
-        if len(found) < 3:
-            return None, ("no se encuentran las marcas de las esquinas" if not found
-                          else f"solo se ven {len(found)} de las 4 marcas de las esquinas")
-        # homografía con las 4 esquinas de cada marca: con 3 marcas sigue corrigiendo la perspectiva
-        ks = sorted(found)
-        src = np.float32([p for k in ks for p in found[k]])
-        dst = np.float32([p for k in ks for p in self.marker_mm(k)]) * PPM
-        Mx, _ = cv2.findHomography(src, dst, 0)
+        if not found:
+            return None, "no se encuentran las marcas de las esquinas"
+        warn = ""
+        if len(found) >= 3:
+            # homografía con las 4 esquinas de cada marca: con 3 marcas sigue corrigiendo la perspectiva
+            ks = sorted(found)
+            src = np.float32([p for k in ks for p in found[k]])
+            dst = np.float32([p for k in ks for p in self.marker_mm(k)]) * PPM
+            Mx, _ = cv2.findHomography(src, dst, 0)
+            if len(found) == 3:
+                warn = "falta una marca de esquina (leída con las otras tres)"
+        else:
+            r = self.rectify_timing(gray, found)
+            if r is None:
+                return None, f"solo se ven {len(found)} de las 4 marcas de las esquinas: saca la hoja entera en la foto"
+            Mx, n = r
+            warn = f"faltan {4 - len(found)} marcas de esquina (leída con las marcas de los lados): revisa la lectura"
         if Mx is None:
             return None, "no se puede enderezar la hoja"
         rect = cv2.warpPerspective(gray, Mx, (self.W, self.H), flags=cv2.INTER_AREA, borderValue=255)
-        return rect, ("" if len(found) == 4 else "falta una marca de esquina (leída con las otras tres)")
+        self._geom = (np.linalg.inv(Mx), gray.shape)
+        return rect, warn
+
+    def outside_photo(self, L, off):
+        """Preguntas con alguna burbuja fuera de la foto (o a menos de 1 mm del borde): se leerían en blanco."""
+        inv, (h, w) = self._geom
+        out = []
+        for q, opts in L["answers"].items():
+            dx, dy = off.get(int(q), (0, 0))
+            bw, bh = L["bubble_size"]
+            mx, my = (bw / 2 + 1) * PPM, (bh / 2 + 1) * PPM            # la burbuja entera y 1 mm alrededor
+            pts = np.float32([(x * PPM + dx + sx * mx, y * PPM + dy + sy * my) for x, y in opts.values()
+                              for sx in (-1, 1) for sy in (-1, 1)]).reshape(-1, 1, 2)
+            img = cv2.perspectiveTransform(pts, inv).reshape(-1, 2)
+            if (img[:, 0].min() < 2 or img[:, 1].min() < 2 or img[:, 0].max() > w - 3 or img[:, 1].max() > h - 3):
+                out.append(int(q))
+        return sorted(out)
 
     @staticmethod
     def dark_map(rect):
@@ -308,7 +395,27 @@ class SheetReader:
             patch = dark[int(py - r):int(py + r), int(px - r):int(px + r)]
             hits.append(bool(patch.size) and patch.mean() > CROSS_CORNER)
         tl, tr, br, bl = hits
-        return (tl and br) or (tr and bl)
+        if (tl and br) or (tr and bl):
+            return True
+        # X dibujada cruzando la burbuja (no de esquina a esquina): sus trazos salen por dos sectores diagonales
+        # opuestos de un anillo exterior, y no por los lados (eso sería un relleno que se sale)
+        def sector(deg, half):
+            on = n = 0
+            for t in range(deg - half, deg + half + 1, 5):
+                ct, st = math.cos(math.radians(t)), math.sin(math.radians(t))
+                for d in (0.5, 0.85, 1.2, 1.55, 1.9):
+                    px = int(math.floor((cx + (w / 2 + d) * ct) * PPM + 0.5))
+                    py = int(math.floor((cy + (h / 2 + d) * st) * PPM + 0.5))
+                    if 0 <= px < dark.shape[1] and 0 <= py < dark.shape[0]:
+                        n += 1
+                        on += int(dark[py, px])
+            return on / n if n else 0.0
+        d1, d2, d3, d4 = (sector(t, 20) for t in (225, 315, 45, 135))          # tl, tr, br, bl
+        side = max(sector(t, 10) for t in (0, 90, 180, 270))
+        for u, v in ((d1, d3), (d2, d4)):                 # trazos finos de bolígrafo: basta ~1/10 del sector
+            if min(u, v) >= 0.1 and min(u, v) > side + 0.02 and (u + v) / 2 >= 0.18:
+                return True
+        return False
 
     def read_qr(self, rect):
         x, y, w, h = self.base["qr"]
@@ -453,6 +560,10 @@ class SheetReader:
             if note:
                 doubts[qi] = ", ".join(note)
         res.update(respuestas=answers, marcas=marks, dudas=doubts)
+        fuera = self.outside_photo(L, off)
+        if fuera:
+            res["fuera"] = fuera
+            res["avisos"].append(f"preguntas {fmt_ranges(fuera)} fuera de la foto: no se han podido leer")
         return res
 
     def review_image(self, res, key=None):
@@ -601,6 +712,18 @@ def crc4(bits):
         fb = ((crc >> 3) & 1) ^ b
         crc = ((crc << 1) & 0xF) ^ (0x3 if fb else 0)
     return crc
+
+
+def fmt_ranges(nums):
+    """[1, 2, 3, 7, 9, 10] -> '1-3, 7, 9-10'"""
+    out, i = [], 0
+    while i < len(nums):
+        j = i
+        while j + 1 < len(nums) and nums[j + 1] == nums[j] + 1:
+            j += 1
+        out.append(str(nums[i]) if i == j else f"{nums[i]}-{nums[j]}")
+        i = j + 1
+    return ", ".join(out)
 
 
 def bw_scan(rect):
