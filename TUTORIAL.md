@@ -186,11 +186,16 @@ Al terminar tendrás en el Escritorio y en el menú Inicio el acceso directo **C
 > - **Actualizar:** ejecuta el `Instalar_Windows.bat` de la versión nueva.
 > - **Quitarlo:** menú Inicio → **Desinstalar Corrector Hoja de Burbujas**.
 
-## Instalar en LliureX, Linux o Mac
+## Instalar en LliureX o Linux
 
-1. Descarga el repositorio (**Code → Download ZIP**) y descomprímelo.
-2. Abre la carpeta y haz doble clic en **`corregir.sh`** (si pregunta, elige **Ejecutar**). También puedes abrir una terminal en la carpeta y escribir `sh corregir.sh`.
-3. **La primera vez** prepara sus componentes: tarda unos minutos y necesita internet. No toca el Python del sistema (los guarda en `~/.local/share/corrector-hoja-burbujas`), así que funciona también en LliureX 23 y Ubuntu 24.04, donde `pip install` está bloqueado. Las siguientes veces se abre al momento.
+1. Descarga **[`CorrectorHojaBurbujas_Linux.zip`](https://github.com/jlcmes/HojasTestBurbujas/releases/latest/download/CorrectorHojaBurbujas_Linux.zip)** y descomprímelo (clic derecho → **Extraer aquí**).
+2. Entra en la carpeta y abre **`Instalar_Linux.sh`**: doble clic y, si pregunta, **Ejecutar**. Si se abre como texto, abre una terminal en la carpeta y escribe `sh Instalar_Linux.sh`.
+3. Espera a que termine: la primera vez prepara sus componentes, tarda unos minutos y necesita internet. **No pide contraseña de administrador** ni toca el Python del sistema, así que funciona en LliureX 23 y Ubuntu 24.04, donde `pip install` está bloqueado.
+4. Abre el corrector desde el menú de aplicaciones (**Educación → Corrector Hoja de Burbujas**) o con el icono del **Escritorio**. Si el icono pide confirmación la primera vez, elige **Confiar y ejecutar**.
+
+Para desinstalarlo, ejecuta `~/.local/share/corrector-hoja-burbujas/app/desinstalar.sh`. Tus Excel y tus escaneos no se borran.
+
+**Mac:** descarga el repositorio (**Code → Download ZIP**), descomprímelo y, en una terminal dentro de la carpeta, escribe `sh corregir.sh`. La primera vez prepara sus componentes.
 
 ## Usar el corrector del ordenador
 

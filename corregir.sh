@@ -4,7 +4,10 @@
 #   ~/.local/share/corrector-hoja-burbujas
 # sin tocar el Python del sistema (en LliureX/Ubuntu 24.04 "pip install" normal está bloqueado).
 # Sin argumentos, el corrector se cierra solo al cerrar la pestaña del navegador.
+# Con --preparar solo instala los componentes y termina (lo usa Instalar_Linux.sh).
 cd "$(dirname "$0")" || exit 1
+PREP=0
+[ "$1" = "--preparar" ] && { PREP=1; shift; }
 [ $# -eq 0 ] && set -- --auto-cerrar
 
 DATA="${XDG_DATA_HOME:-$HOME/.local/share}/corrector-hoja-burbujas"
@@ -26,15 +29,17 @@ command -v python3 >/dev/null 2>&1 || error "No se encuentra Python 3. En Lliure
 
 # 1) ¿Ya está todo? (entorno propio o, si no, el Python del sistema)
 if [ -x "$VENV/bin/python3" ] && "$VENV/bin/python3" -c "$CHECK" 2>/dev/null; then
+  [ $PREP -eq 1 ] && exit 0
   exec "$VENV/bin/python3" corrector_omr.py "$@"
 fi
 if python3 -c "$CHECK" 2>/dev/null; then
+  [ $PREP -eq 1 ] && exit 0
   exec python3 corrector_omr.py "$@"
 fi
 
 # 2) Primera vez: instalar los componentes en el entorno propio
 mkdir -p "$DATA" || error "No se puede crear la carpeta $DATA"
-avisa "Primera vez: el corrector va a preparar sus componentes.
+[ $PREP -eq 1 ] || avisa "Primera vez: el corrector va a preparar sus componentes.
 Tarda unos minutos y necesita internet. No cierres la ventana.
 Cuando termine, se abrirá solo en el navegador."
 {
@@ -61,4 +66,5 @@ Si sigue fallando, usa la versión del móvil (no necesita instalar nada):
 https://jlcmes.github.io/HojasTestBurbujas/
 Detalle del error: $LOG"
 
+[ $PREP -eq 1 ] && exit 0
 exec "$PY" corrector_omr.py "$@"
