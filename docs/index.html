@@ -120,7 +120,7 @@ details#mas{margin-top:12px}details#mas summary{cursor:pointer;font-weight:600;f
 <div class="opts">
 <label>Nota sobre<input id="osobre" value="10" inputmode="decimal"></label>
 <label>Redondeo<select id="opaso"><option value="0.01">Sin redondear</option><option value="0.1">A 1 decimal</option><option value="0.25">A cuartos (0,25)</option><option value="0.5">A medios puntos (0,5)</option><option value="1">A enteros</option></select></label>
-<label class="full">Si una pregunta tiene varias correctas<select id="ovarias"><option value="exactas">Hay que marcar exactamente esas</option><option value="cualquiera">Vale cualquiera de ellas</option></select></label>
+<label class="full">Preguntas con varias correctas: si el alumno marca solo parte de ellas<select id="ovarias"><option value="exactas">Es fallo (resta)</option><option value="cualquiera">Es acierto</option><option value="proporcional">Suma la parte proporcional, sin restar</option><option value="neutra">Ni suma ni resta</option></select></label>
 <label class="full">Lista de clase (opcional)<span class="hint" style="margin:0">Pega los nombres, uno por línea, en el orden de los números de hoja (copiados de ITACA o Aules). Saldrán junto a cada nota y en el Excel.</span>
 <textarea id="olista" rows="5" placeholder="GARCÍA LÓPEZ, Ana&#10;MARTÍNEZ PÉREZ, Luis&#10;…"></textarea></label>
 </div></details>

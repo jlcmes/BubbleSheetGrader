@@ -738,6 +738,12 @@ ROUNDING = [(0.01, "sin redondear (2 decimales)"), (0.1, "a 1 decimal"), (0.25, 
             (0.5, "a medios puntos (0,5)"), (1.0, "a enteros")]
 
 
+VARIAS = {"exactas": "hay que marcarlas todas (si marca solo parte, es fallo y resta)",
+          "cualquiera": "si marca solo parte, cuenta como acierto",
+          "proporcional": "si marca solo parte, suma la parte proporcional (sin restar)",
+          "neutra": "si marca solo parte, ni suma ni resta"}
+
+
 class Opciones:
     """Cómo se calcula la nota. Se puede pasar en lugar del número de penalización."""
 
@@ -745,7 +751,7 @@ class Opciones:
         self.penalty = float(penalizacion)
         self.sobre = float(sobre) if float(sobre) > 0 else 10.0
         self.paso = float(paso) if float(paso) > 0 else 0.01
-        self.varias = "cualquiera" if varias == "cualquiera" else "exactas"
+        self.varias = varias if varias in VARIAS else "exactas"
         self.lista = [n.strip() for n in (lista or [])]
         while self.lista and not self.lista[-1]:
             self.lista.pop()
@@ -753,7 +759,7 @@ class Opciones:
     def describe(self):
         r = dict(ROUNDING).get(self.paso, f"a múltiplos de {self.paso:g}")
         return (f"Penalización: {penalty_label(self.penalty)} · nota sobre {self.sobre:g} · redondeo {r} · "
-                f"varias correctas: {'vale cualquiera de ellas' if self.varias == 'cualquiera' else 'hay que marcar exactamente esas'}")
+                f"varias correctas: {VARIAS[self.varias]}")
 
 
 def as_opts(p):
@@ -775,14 +781,23 @@ def grade(answers, key, penalty=0.0):
         if not a:
             blank += 1
             detail[q] = "blank"
-        elif set(a) == set(k) or (o.varias == "cualquiera" and len(k) > 1 and set(a) <= set(k)):
+        elif set(a) == set(k):
             ok += 1
             detail[q] = "ok"
+        elif len(k) > 1 and set(a) < set(k) and o.varias != "exactas":
+            # solo parte de las correctas (y ninguna incorrecta)
+            if o.varias == "cualquiera":
+                ok += 1
+                detail[q] = "ok"
+            else:
+                ok += len(a) / len(k) if o.varias == "proporcional" else 0
+                detail[q] = "part"
         else:
             bad += 1
             detail[q] = "bad"
     n = len(key)
-    return ok, bad, blank, round_step(max(0.0, (ok - o.penalty * bad) / n * o.sobre), o.paso) if n else 0.0, detail
+    score = round_step(max(0.0, (ok - o.penalty * bad) / n * o.sobre), o.paso) if n else 0.0
+    return (round(ok, 2) if ok != int(ok) else int(ok)), bad, blank, score, detail
 
 
 def read_name_list(path):
@@ -935,7 +950,7 @@ def write_excel(path, rows, keys, penalty):
     for c in ws[1]:
         c.font, c.fill = bold, hfill
         c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
-    colors = {"ok": "C6EFCE", "bad": "FFC7CE", "blank": "EDEDED"}
+    colors = {"ok": "C6EFCE", "bad": "FFC7CE", "blank": "EDEDED", "part": "DDEBF7"}
     thin = Side(style="thin", color="BBBBBB")
     o = as_opts(penalty)
     rows = list(rows)
@@ -1002,18 +1017,18 @@ def write_excel(path, rows, keys, penalty):
                  f"redondeada {dict(ROUNDING).get(o.paso, f'a múltiplos de {o.paso:g}')}"],
         ["Penalización", penalty_label(o.penalty)],
         ["Verde", "respuesta correcta"], ["Rojo", "respuesta incorrecta"], ["Gris", "en blanco"],
+        ["Azul", "solo parte de las correctas (según la opción elegida)"],
         ["Amarillo", "revisar a mano: marca dudosa, tachadura o aviso"],
         ["Alumno/a", "sale de la lista de clase (línea 1 = hoja 1); si no la pusiste, rellénala tú"],
         ["Tachadas", "una burbuja rellena con una X grande encima no cuenta"],
-        ["Varias correctas", "vale marcar cualquiera de ellas (sin marcar ninguna incorrecta)" if o.varias == "cualquiera"
-         else "si la clave tiene varias, hay que marcar exactamente esas"],
+        ["Varias correctas", "marcarlas todas es acierto; marcar alguna incorrecta es fallo; " + VARIAS[o.varias]],
         ["No presentado", "nº de hoja que falta entre los leídos: se deja la fila para que la lista no se descuadre"],
         ["Hoja en blanco", "sin ninguna respuesta: nota 0, avisada para que compruebes si el alumno/a no se presentó"],
         ["Versión", f"corrector OMR v{VERSION}"],
     ]:
         info.append(line)
     for row in info.iter_rows(min_col=1, max_col=1):
-        c = {"Verde": "C6EFCE", "Rojo": "FFC7CE", "Gris": "EDEDED", "Amarillo": "FFEB9C"}.get(row[0].value)
+        c = {"Verde": "C6EFCE", "Rojo": "FFC7CE", "Gris": "EDEDED", "Azul": "DDEBF7", "Amarillo": "FFEB9C"}.get(row[0].value)
         if c:
             row[0].fill = PatternFill("solid", fgColor=c)
         row[0].font = Font(bold=True)
@@ -1213,7 +1228,7 @@ textarea{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius
 <div class="opts">
 <label>Nota sobre <input id="osobre" value="10" inputmode="decimal" style="width:70px"></label>
 <label>Redondeo <select id="opaso"><option value="0.01">sin redondear (2 decimales)</option><option value="0.1">a 1 decimal</option><option value="0.25">a cuartos (0,25)</option><option value="0.5">a medios puntos (0,5)</option><option value="1">a enteros</option></select></label>
-<label>Si una pregunta tiene varias correctas <select id="ovarias"><option value="exactas">hay que marcar exactamente esas</option><option value="cualquiera">vale cualquiera de ellas</option></select></label>
+<label>Preguntas con varias correctas: si el alumno marca solo parte de ellas <select id="ovarias"><option value="exactas">es fallo (resta)</option><option value="cualquiera">es acierto</option><option value="proporcional">suma la parte proporcional, sin restar</option><option value="neutra">ni suma ni resta</option></select></label>
 <label style="flex-basis:100%">Lista de clase (opcional): pega los nombres, uno por línea, en el orden de los números de hoja. Saldrán en la columna Alumno/a del Excel.
 <textarea id="olista" rows="5" placeholder="GARCÍA LÓPEZ, Ana&#10;MARTÍNEZ PÉREZ, Luis&#10;…"></textarea></label>
 </div></details>
@@ -1521,8 +1536,9 @@ def main():
     ap.add_argument("--penalizacion", default="0", help="lo que resta cada fallo: 0, 1, 1/2, 1/3, 1/4 o un número")
     ap.add_argument("--sobre", default="10", help="nota máxima (por defecto 10)")
     ap.add_argument("--redondeo", default="0.01", help="redondear la nota a múltiplos de: 0.01 (sin redondear), 0.1, 0.25, 0.5 o 1")
-    ap.add_argument("--varias", choices=["exactas", "cualquiera"], default="exactas",
-                    help="preguntas con varias correctas: hay que marcar exactamente esas o vale cualquiera de ellas")
+    ap.add_argument("--varias", choices=list(VARIAS), default="exactas",
+                    help="preguntas con varias correctas, si se marca solo parte: exactas = fallo; cualquiera = acierto; "
+                         "proporcional = parte proporcional sin restar; neutra = ni suma ni resta")
     ap.add_argument("--lista", help="lista de clase (TXT, CSV o XLSX): un nombre por línea en el orden de los números de hoja")
     ap.add_argument("--consola", action="store_true", help="modo consola: arrastrar archivos al terminal")
     ap.add_argument("--sin-navegador", action="store_true", help="no abrir el navegador automáticamente")

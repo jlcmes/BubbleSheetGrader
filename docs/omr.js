@@ -597,7 +597,7 @@
   function gradeOpts(p) {
     const o = (p && typeof p === 'object') ? p : { penalty: +p || 0 };
     return { penalty: +o.penalty || 0, sobre: +o.sobre > 0 ? +o.sobre : 10, paso: +o.paso > 0 ? +o.paso : 0.01,
-      varias: o.varias === 'cualquiera' ? 'cualquiera' : 'exactas' };
+      varias: ['cualquiera', 'proporcional', 'neutra'].includes(o.varias) ? o.varias : 'exactas' };
   }
   function roundStep(x, paso) {
     if (Math.abs(paso - 0.01) < 1e-9) return Math.round(x * 100) / 100;
@@ -610,15 +610,19 @@
     for (const [q, k] of Object.entries(key)) {
       const a = answers[q] || '';
       const good = a.length === k.length && [...a].every(c => k.includes(c));
-      // «cualquiera»: en las preguntas con varias correctas vale marcar una o varias de ellas (ninguna incorrecta)
-      const any = o.varias === 'cualquiera' && k.length > 1 && [...a].every(c => k.includes(c));
+      // solo parte de las correctas (y ninguna incorrecta)
+      const part = k.length > 1 && a.length < k.length && [...a].every(c => k.includes(c));
       if (!a) { blank++; detail[q] = 'blank'; }
-      else if (good || any) { ok++; detail[q] = 'ok'; }
+      else if (good) { ok++; detail[q] = 'ok'; }
+      else if (part && o.varias !== 'exactas') {
+        if (o.varias === 'cualquiera') { ok++; detail[q] = 'ok'; }
+        else { ok += o.varias === 'proporcional' ? a.length / k.length : 0; detail[q] = 'part'; }
+      }
       else { bad++; detail[q] = 'bad'; }
     }
     const n = Object.keys(key).length;
     const score = n ? roundStep(Math.max(0, (ok - o.penalty * bad) / n * o.sobre), o.paso) : 0;
-    return { ok, bad, blank, score, detail };
+    return { ok: Number.isInteger(ok) ? ok : Math.round(ok * 100) / 100, bad, blank, score, detail };
   }
 
   /* keys: lista de {modelo, clave, etiqueta}. Devuelve {U: clave} o {A: clave, ...}; lanza Error si no cuadra. */
