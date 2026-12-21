@@ -7,7 +7,7 @@ const STORE = 'omr-sesion-v1';
 // ------------------------------------------------------------------ estado
 const S = { sheets: [], penalty: 0, penCode: '0', nextId: 1, opts: { sobre: 10, paso: 0.01, varias: 'exactas', lista: [] } };
 const revImages = new Map();          // id -> {w,h,url(ObjectURL de la imagen de revisión)}
-let layouts = {};                     // nº de opciones -> layout (para dibujar la revisión)
+let layouts = {}, layouts12 = {};        // nº de opciones -> layout (para dibujar la revisión), por versión de hoja
 
 function save() {
   try {
@@ -380,7 +380,7 @@ function openReview(id) {
     im.onload = () => {
       cv.width = img.w; cv.height = img.h;
       const ctx = cv.getContext('2d'); ctx.drawImage(im, 0, 0);
-      const L = layouts[s.res.opciones]; if (!L) return;
+      const L = (s.res.plantilla === '1.2' && layouts12[s.res.opciones]) ? layouts12[s.res.opciones] : layouts[s.res.opciones]; if (!L) return;
       const [bw, bh] = L.bubble_size, k = img.scale;
       ctx.lineWidth = 2.2;
       for (const [q, opts] of Object.entries(L.answers)) {
@@ -691,8 +691,8 @@ $('#scanClose').onclick = stopScan;
 (async () => {
   load(); restorePenalty(); restoreOpts();
   try {
-    const ls = await Promise.all([4, 5].map(n => fetch(`layouts/layout_omr_v1.1_${n}.json`).then(r => r.json())));
-    for (const L of ls) layouts[L.options.length] = L;
+    const ls = await Promise.all(['1.1_4', '1.1_5', '1.2_4', '1.2_5'].map(n => fetch(`layouts/layout_omr_v${n}.json`).then(r => r.json())));
+    for (const L of ls) (L.template === 'OMR1.2' ? layouts12 : layouts)[L.options.length] = L;
   } catch (e) {}
   render();
   if (S.sheets.length) { toast(`Recuperada la corrección anterior (${S.sheets.length} hojas)`); restoreImages(); }

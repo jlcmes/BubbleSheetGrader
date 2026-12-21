@@ -27,9 +27,11 @@
 
   function createReader(cv, layoutList, opts) {
     opts = opts || {};
-    const layouts = {};
-    for (const L of layoutList) layouts[L.options.length] = L;
-    const base = layoutList[0];
+    // plantillas por versión de hoja: v1.1 (QR abajo, banda «RESPUESTAS») y v1.2 (código de barras en la cabecera)
+    const layouts = {}, layouts12 = {};
+    for (const L of layoutList) (L.template === 'OMR1.2' ? layouts12 : layouts)[L.options.length] = L;
+    if (!Object.keys(layouts).length) Object.assign(layouts, layouts12);
+    const base = Object.values(layouts)[0];
     const W = Math.round(base.page_mm[0] * PPM), H = Math.round(base.page_mm[1] * PPM);
     const params = new cv.aruco_DetectorParameters();
     params.cornerRefinementMethod = cv.CORNER_REFINE_SUBPIX;
@@ -401,8 +403,36 @@
     }
 
     // nº de hoja en bloques gruesos (hojas v1.5): se lee aunque el QR salga borroso o esté tapado
-    function readNumCode(rect) {
-      const nc = base.num_code || NUM_CODE;
+    function median(mat) {                       // como np.median del lector de escritorio
+      const h = new Uint32Array(256), d = mat.data;
+      for (let i = 0; i < d.length; i++) h[d[i]]++;
+      const n = d.length; let acc = 0, lo = -1, hi = -1;
+      for (let v = 0; v < 256; v++) {
+        acc += h[v];
+        if (lo < 0 && acc > Math.floor((n - 1) / 2)) lo = v;
+        if (hi < 0 && acc > Math.floor(n / 2)) { hi = v; break; }
+      }
+      return n % 2 ? hi : (lo + hi) / 2;
+    }
+    function inkFrac(rect, x1, y1, x2, y2, thr) {
+      let on = 0, n = 0; const d = rect.data, cols = rect.cols;
+      for (let y = Math.max(0, y1); y < Math.min(rect.rows, y2); y++)
+        for (let x = Math.max(0, x1); x < Math.min(cols, x2); x++) { n++; if (d[y * cols + x] < thr) on++; }
+      return n ? on / n : 0;
+    }
+    // hoja v1.2: donde la v1.1 tiene la banda negra «RESPUESTAS» (junto a la NOTA) ahora está el MODELO, en blanco
+    function isV12(rect, paper) {
+      if (!Object.keys(layouts12).length) return false;
+      return inkFrac(rect, Math.trunc(150 * PPM), Math.trunc(131.5 * PPM), Math.trunc(158 * PPM), Math.trunc(135.5 * PPM), 0.5 * paper) < 0.5;
+    }
+    // tinta en la franja del código de la cabecera (v1.2): hay código impreso aunque no se pueda leer
+    function codeInk(rect, nc, paper) {
+      const x1 = nc.x0 + (nc.n - 1) * nc.pitch + nc.w;
+      return inkFrac(rect, Math.trunc(nc.x0 * PPM), Math.trunc((nc.y - nc.h / 2 + 1) * PPM), Math.trunc(x1 * PPM), Math.trunc((nc.y + nc.h / 2 - 1) * PPM), 0.6 * paper) > 0.12;
+    }
+
+    function readNumCode(rect, ncArg) {
+      const nc = ncArg || base.num_code || NUM_CODE;
       const thr = 0.6 * medianSample(rect), d = rect.data, cols = rect.cols, rows = rect.rows;
       const rnd = v => Math.floor(v + 0.5);
       for (const [dx, dy] of CODE_SHIFTS) {
@@ -474,15 +504,19 @@
       const dark = darkMap(rect);
       const res = { error: '', avisos: warn ? [warn] : [] };
       if (bwScan(rect.data, rect.cols, rect.rows)) res.avisos.push('escaneo en blanco y negro: las marcas flojas pueden perderse (escanea en gris)');
-      const { qr, hasQR } = readQR(rect);
+      const paper = median(rect);
+      const v12 = isV12(rect, paper);
+      const nc12 = v12 ? Object.values(layouts12)[0].num_code : null;
+      const { qr, hasQR } = v12 ? { qr: null, hasQR: false } : readQR(rect);      // la v1.2 no lleva QR
       res.hoja = qr ? qr.hoja : null;
-      const codeN = readNumCode(rect);
+      const codeN = v12 ? readNumCode(rect, nc12) : readNumCode(rect);
+      res.plantilla = v12 ? '1.2' : '1.1';
       if (res.hoja == null && codeN) res.hoja = codeN;
       else if (res.hoja && codeN && codeN !== res.hoja) res.avisos.push(`el QR dice hoja ${res.hoja} y el código de bloques ${codeN}: comprueba el nº`);
-      res.tiene_qr = hasQR || !!codeN;
-      if (res.tiene_qr && res.hoja == null) res.avisos.push('QR no leído');
+      res.tiene_qr = v12 ? (!!codeN || codeInk(rect, nc12, paper)) : (hasQR || !!codeN);
+      if (res.tiene_qr && res.hoja == null) res.avisos.push(v12 ? 'código de barras no leído' : 'QR no leído');
       const nopts = (qr && qr.nopts in layouts) ? qr.nopts : chooseLayout(dark);
-      const L = layouts[nopts];
+      const L = (v12 && layouts12[nopts]) ? layouts12[nopts] : layouts[nopts];
       res.opciones = nopts;
 
       const off = offsets(dark, L);

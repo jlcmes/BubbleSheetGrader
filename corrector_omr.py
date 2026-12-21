@@ -142,11 +142,14 @@ def parse_dropped(text):
 # =========================================================================== lector
 class SheetReader:
     def __init__(self, folder=HERE):
-        self.layouts = {}
+        # plantillas por versión de hoja: v1.1 (QR abajo, banda «RESPUESTAS») y v1.2 (código de barras en la cabecera)
+        self.layouts, self.layouts12 = {}, {}
         for f in sorted(Path(folder).glob("layout_omr_v*_*.json")):
             with open(f, encoding="utf-8") as fh:
                 L = json.load(fh)
-            self.layouts[len(L["options"])] = L
+            (self.layouts12 if L.get("template") == "OMR1.2" else self.layouts)[len(L["options"])] = L
+        if not self.layouts:
+            self.layouts = dict(self.layouts12)
         if not self.layouts:
             raise FileNotFoundError("No se encuentran los archivos layout_omr_v*.json junto al corrector")
         base = next(iter(self.layouts.values()))
@@ -418,6 +421,8 @@ class SheetReader:
         return False
 
     def read_qr(self, rect):
+        if not self.base.get("qr"):
+            return None, None
         x, y, w, h = self.base["qr"]
         m = 3                                   # margen (mm): el QR puede quedar algo desplazado si la hoja se curva
         crop = rect[int((y - m) * PPM):int((y + h + m) * PPM), int((x - m) * PPM):int((x + w + m) * PPM)]
@@ -436,9 +441,25 @@ class SheetReader:
                     pass
         return None, None
 
-    def read_num_code(self, rect):
-        """Nº de hoja en bloques gruesos (hojas v1.5): se lee aunque el QR salga borroso o esté tapado."""
-        nc = self.base.get("num_code") or NUM_CODE
+    def is_v12(self, rect):
+        """Hoja v1.2: donde la v1.1 tiene la banda negra «RESPUESTAS» (junto a la NOTA) ahora está el MODELO, en blanco."""
+        if not self.layouts12:
+            return False
+        zone = rect[int(131.5 * PPM):int(135.5 * PPM), int(150 * PPM):int(158 * PPM)]
+        paper = float(np.median(rect))
+        return float((zone < 0.5 * paper).mean()) < 0.5
+
+    def code_ink(self, rect, nc):
+        """Tinta en la franja del código de la cabecera (v1.2): hay código impreso aunque no se pueda leer."""
+        x0 = nc["x0"]
+        x1 = x0 + (nc["n"] - 1) * nc["pitch"] + nc["w"]
+        zone = rect[int((nc["y"] - nc["h"] / 2 + 1) * PPM):int((nc["y"] + nc["h"] / 2 - 1) * PPM), int(x0 * PPM):int(x1 * PPM)]
+        paper = float(np.median(rect))
+        return bool(zone.size) and float((zone < 0.6 * paper).mean()) > 0.12
+
+    def read_num_code(self, rect, nc=None):
+        """Nº de hoja en bloques gruesos (abajo en las hojas de la v1.5, en la cabecera en las v1.2)."""
+        nc = nc or self.base.get("num_code") or NUM_CODE
         d = rect.ravel()[::7]
         hist = np.bincount(d, minlength=256).cumsum()
         paper = int(np.searchsorted(hist, d.size / 2))     # igual que medianSample() de la versión web
@@ -497,8 +518,15 @@ class SheetReader:
         res = {"error": "", "avisos": [warn] if warn else [], "rect": rect}
         if bw_scan(rect):
             res["avisos"].append("escaneo en blanco y negro: las marcas flojas pueden perderse (escanea en gris)")
-        res["hoja"], qr_n = self.read_qr(rect)
-        code_n = self.read_num_code(rect)
+        v12 = self.is_v12(rect)
+        if v12:                                    # hoja v1.2: sin QR, nº en código de barras en la cabecera
+            nc12 = next(iter(self.layouts12.values()))["num_code"]
+            res["hoja"], qr_n = None, None
+            code_n = self.read_num_code(rect, nc12)
+        else:
+            res["hoja"], qr_n = self.read_qr(rect)
+            code_n = self.read_num_code(rect)
+        res["plantilla"] = "1.2" if v12 else "1.1"
         if res["hoja"] is None and code_n:
             res["hoja"] = code_n
         elif res["hoja"] and code_n and code_n != res["hoja"]:
@@ -507,11 +535,14 @@ class SheetReader:
         qx, qy = 105 * PPM, 282 * PPM
         zone = rect[int(qy - 6 * PPM):int(qy + 6 * PPM), int(qx - 6 * PPM):int(qx + 6 * PPM)]
         paper = float(np.median(rect))
-        res["tiene_qr"] = (bool(zone.size) and float((zone < 0.6 * paper).mean()) > 0.15) or bool(code_n)
+        if v12:
+            res["tiene_qr"] = bool(code_n) or self.code_ink(rect, nc12)
+        else:
+            res["tiene_qr"] = (bool(zone.size) and float((zone < 0.6 * paper).mean()) > 0.15) or bool(code_n)
         if res["tiene_qr"] and res["hoja"] is None:
-            res["avisos"].append("QR no leído")
+            res["avisos"].append("código de barras no leído" if v12 else "QR no leído")
         nopts = qr_n if qr_n in self.layouts else self.choose_layout(dark)
-        L = self.layouts[nopts]
+        L = (self.layouts12 if v12 and nopts in self.layouts12 else self.layouts)[nopts]
         res["opciones"], res["layout"] = nopts, L
 
         off = self.offsets(dark, L)
