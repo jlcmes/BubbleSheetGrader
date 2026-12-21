@@ -37,7 +37,8 @@ Un ejemplo completo con capturas, de principio a fin: **[leer el tutorial](TUTOR
 Es útil si escaneas los exámenes con la fotocopiadora.
 
 - **Windows:** descarga el [instalador](https://github.com/jlcmes/HojasTestBurbujas/releases/latest/download/CorrectorHojaBurbujas_Windows.zip), descomprímelo (clic derecho → *Extraer todo*) y haz doble clic en **Instalar_Windows.bat**. Te deja en el Escritorio el acceso directo **Corrector Hoja de Burbujas**.
-- **LliureX / Linux / Mac:** descarga el repositorio (*Code → Download ZIP*), descomprímelo y haz doble clic en **corregir.sh**: la primera vez se prepara solo. Más detalles en la [segunda parte del tutorial](TUTORIAL.md#parte-2--uso-avanzado-en-el-ordenador).
+- **LliureX / Linux:** descarga el [instalador para Linux](https://github.com/jlcmes/HojasTestBurbujas/releases/latest/download/CorrectorHojaBurbujas_Linux.zip), descomprímelo (clic derecho → *Extraer aquí*) y abre **Instalar_Linux.sh** (doble clic → *Ejecutar*, o en una terminal `sh Instalar_Linux.sh`). Te deja el acceso directo **Corrector Hoja de Burbujas** en el menú (Educación) y en el Escritorio. No pide contraseña de administrador.
+- **Mac:** ver la [segunda parte del tutorial](TUTORIAL.md#parte-2--uso-avanzado-en-el-ordenador).
 
 ### Preguntas frecuentes
 
@@ -83,7 +84,8 @@ Un exemple complet amb captures, de principi a fi: **[llegir el tutorial](TUTORI
 És útil si escanejes els exàmens amb la fotocopiadora.
 
 - **Windows:** descarrega l'[instal·lador](https://github.com/jlcmes/HojasTestBurbujas/releases/latest/download/CorrectorHojaBurbujas_Windows.zip), descomprimeix-lo (clic dret → *Extrau-ho tot*) i fes doble clic en **Instalar_Windows.bat**. Et deixa a l'Escriptori l'accés directe **Corrector Hoja de Burbujas**.
-- **LliureX / Linux / Mac:** descarrega el repositori (*Code → Download ZIP*), descomprimeix-lo i fes doble clic en **corregir.sh**: la primera vegada es prepara sol. Més detalls en la [segona part del tutorial](TUTORIAL_va.md#part-2--ús-avançat-a-lordinador).
+- **LliureX / Linux:** descarrega l'[instal·lador per a Linux](https://github.com/jlcmes/HojasTestBurbujas/releases/latest/download/CorrectorHojaBurbujas_Linux.zip), descomprimeix-lo (clic dret → *Extrau ací*) i obri **Instalar_Linux.sh** (doble clic → *Executar*, o en un terminal `sh Instalar_Linux.sh`). Et deixa l'accés directe **Corrector Hoja de Burbujas** al menú (Educació) i a l'Escriptori. No demana contrasenya d'administrador.
+- **Mac:** mira la [segona part del tutorial](TUTORIAL_va.md#part-2--ús-avançat-a-lordinador).
 
 ### Preguntes freqüents
 
@@ -110,6 +112,7 @@ Un exemple complet amb captures, de principi a fi: **[llegir el tutorial](TUTORI
 | `docs/` | Versión web (se publica con GitHub Pages) |
 | `corrector_omr.py` | Corrector de escritorio (ventana en el navegador o consola) |
 | `Instalar_Windows.bat`, `windows/` | Instalador para Windows, desinstalador e icono |
+| `Instalar_Linux.sh`, `linux/` | Instalador para LliureX/Linux (sin administrador), desinstalador e icono |
 | `Corregir.bat`, `corregir.sh` | Abren el corrector sin instalador (para quien ya tiene Python) |
 | `layout_omr_v1.1_4.json`, `layout_omr_v1.1_5.json` | Posición exacta de cada burbuja |
 | `bubblesheet.py`, `variants.py`, `numbered.py` | Generadores de las hojas |
@@ -141,7 +144,7 @@ python3 numbered.py 30 1 va 5          # 30 fulls numerats (valencià, A–E)
 
 ### Historial de versiones
 
-**v1.5**: revisión a fondo (visión artificial, profesorado y usabilidad). Lee lápiz 2B y tinta azul clara, hojas con una esquina tapada, papel curvado y fotos movidas; avisa de letras rodeadas, hojas en blanco, NIA incompleto y modelo sin clave; filas «No presentado» en el Excel; corrección a mano de preguntas dudosas en la web; muchos arreglos del corrector de escritorio y del instalador; instrucciones de la hoja más claras (hasta qué pregunta contestar, NIA opcional, no rodear) y nº de hoja también en bloques negros gruesos bajo el QR (se lee aunque la foto salga movida o el QR esté garabateado; las hojas antiguas se siguen leyendo igual). Más opciones de nota (nota sobre, redondeo, varias correctas «vale cualquiera») y lista de clase con los nombres en el Excel; en el móvil se puede corregir cualquier pregunta, el modelo y el nº de hoja, anular preguntas y las imágenes se guardan al recargar. `corregir.sh` se instala solo en LliureX/Ubuntu 24.04.
+**v1.5**: revisión a fondo (visión artificial, profesorado y usabilidad). Lee lápiz 2B y tinta azul clara, hojas con una esquina tapada, papel curvado y fotos movidas; avisa de letras rodeadas, hojas en blanco, NIA incompleto y modelo sin clave; filas «No presentado» en el Excel; corrección a mano de preguntas dudosas en la web; muchos arreglos del corrector de escritorio y del instalador; instrucciones de la hoja más claras (hasta qué pregunta contestar, NIA opcional, no rodear) y nº de hoja también en bloques negros gruesos bajo el QR (se lee aunque la foto salga movida o el QR esté garabateado; las hojas antiguas se siguen leyendo igual). Más opciones de nota (nota sobre, redondeo, varias correctas «vale cualquiera») y lista de clase con los nombres en el Excel; en el móvil se puede corregir cualquier pregunta, el modelo y el nº de hoja, anular preguntas y las imágenes se guardan al recargar. Instalador para LliureX/Linux con acceso directo en el menú y el Escritorio (`corregir.sh` se prepara solo en LliureX/Ubuntu 24.04).
 **v1.4**: versión web para el móvil (`docs/`), con escáner continuo, fotos y PDF, Excel, instalable y sin conexión. Corregido el campo de penalización «Otro…». Tutoriales en castellano y valenciano.
 **v1.2**: instalador para Windows con acceso directo y desinstalador; el corrector se cierra solo al cerrar la pestaña.
 **v1.1**: esquinas ArUco, QR, modelos A–D, corrector con clave aparte o mezclada, penalizaciones y Excel; packs numerados en castellano y valenciano.

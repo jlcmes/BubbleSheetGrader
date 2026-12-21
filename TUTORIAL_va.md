@@ -188,11 +188,16 @@ En acabar tindràs a l'Escriptori i al menú Inici l'accés directe **Corrector 
 > - **Actualitzar:** executa l'`Instalar_Windows.bat` de la versió nova.
 > - **Desinstal·lar-lo:** menú Inici → **Desinstalar Corrector Hoja de Burbujas**.
 
-## Instal·lar a LliureX, Linux o Mac
+## Instal·lar a LliureX o Linux
 
-1. Descarrega el repositori (**Code → Download ZIP**) i descomprimeix-lo.
-2. Obri la carpeta i fes doble clic en **`corregir.sh`** (si pregunta, tria **Executar**). També pots obrir un terminal en la carpeta i escriure `sh corregir.sh`.
-3. **La primera vegada** prepara els seus components: tarda uns minuts i necessita internet. No toca el Python del sistema (els guarda en `~/.local/share/corrector-hoja-burbujas`), així que funciona també a LliureX 23 i Ubuntu 24.04, on `pip install` està blocat. Les vegades següents s'obri al moment.
+1. Descarrega **[`CorrectorHojaBurbujas_Linux.zip`](https://github.com/jlcmes/HojasTestBurbujas/releases/latest/download/CorrectorHojaBurbujas_Linux.zip)** i descomprimeix-lo (clic dret → **Extrau ací**).
+2. Entra en la carpeta i obri **`Instalar_Linux.sh`**: doble clic i, si pregunta, **Executar**. Si s'obri com a text, obri un terminal en la carpeta i escriu `sh Instalar_Linux.sh`.
+3. Espera que acabe: la primera vegada prepara els seus components, tarda uns minuts i necessita internet. **No demana contrasenya d'administrador** ni toca el Python del sistema, així que funciona a LliureX 23 i Ubuntu 24.04, on `pip install` està blocat.
+4. Obri el corrector des del menú d'aplicacions (**Educació → Corrector Hoja de Burbujas**) o amb la icona de l'**Escriptori**. Si la icona demana confirmació la primera vegada, tria **Confiar i executar**.
+
+Per a desinstal·lar-lo, executa `~/.local/share/corrector-hoja-burbujas/app/desinstalar.sh`. Els teus Excel i els teus escanejos no s'esborren.
+
+**Mac:** descarrega el repositori (**Code → Download ZIP**), descomprimeix-lo i, en un terminal dins de la carpeta, escriu `sh corregir.sh`. La primera vegada prepara els seus components.
 
 ## Usar el corrector de l'ordinador
 
