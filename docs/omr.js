@@ -448,7 +448,7 @@
           if (f > 0.6) bits.push(1); else if (f < 0.25) bits.push(0); else break;
         }
         if (bits.length !== nc.n || bits[0] !== 1 || bits[nc.n - 1] !== 1) continue;
-        const data = bits.slice(1, 11), chk = bits.slice(11, 15);
+        const data = bits.slice(1, -5), chk = bits.slice(-5, -1);          // nº en binario y CRC-4
         const num = parseInt(data.join(''), 2);
         if (num && crc4(data) === parseInt(chk.join(''), 2)) return num;
       }

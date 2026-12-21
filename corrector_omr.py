@@ -483,7 +483,7 @@ class SheetReader:
                     break
             if len(bits) != n or bits[0] != 1 or bits[-1] != 1:
                 continue
-            data, chk = bits[1:11], bits[11:15]
+            data, chk = bits[1:-5], bits[-5:-1]           # nº en binario y CRC-4
             num = int("".join(map(str, data)), 2)
             if num and crc4(data) == int("".join(map(str, chk)), 2):
                 return num

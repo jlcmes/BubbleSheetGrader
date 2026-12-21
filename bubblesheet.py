@@ -340,7 +340,7 @@ def draw_page(c, T, opts, sheet_no, layout):
     if sheet_no is not None:
         c.setStrokeColor(GRAY)
         c.setLineWidth(0.3)
-        for i, bit in enumerate(num_code_bits(sheet_no)):
+        for i, bit in enumerate(num_code_bits(sheet_no, nc["n"])):
             c.setFillColor(black)
             c.rect(M(nc["x0"] + i * nc["pitch"]), M(297 - nc["y"] - nc["h"] / 2), M(nc["w"]), M(nc["h"]),
                    stroke=0 if bit else 1, fill=bit)
@@ -400,7 +400,7 @@ def draw_page(c, T, opts, sheet_no, layout):
     c.showPage()
 
 
-NUM_CODE = {"x0": 0, "y": 0, "pitch": 4.3, "w": 3.4, "h": 5.0, "n": 16}   # x0 e y se calculan en la cabecera
+NUM_CODE = {"x0": 0, "y": 0, "pitch": 5.6, "w": 4.4, "h": 5.0, "n": 13}   # x0 e y se calculan en la cabecera
 
 
 def crc4(bits):
@@ -412,9 +412,13 @@ def crc4(bits):
     return crc
 
 
-def num_code_bits(n):
-    """16 bloques: 1 de guarda, 10 bits del nº de hoja, 4 de comprobación (CRC-4), 1 de guarda."""
-    data = [(n >> (9 - i)) & 1 for i in range(10)]
+def num_code_bits(n, cells=13):
+    """Bloques: 1 de guarda, el nº de hoja en binario (cells - 6 bits: 7 bits, hasta 127), 4 de comprobación
+    (CRC-4) y 1 de guarda."""
+    nb = cells - 6
+    if not 1 <= n < 2 ** nb:
+        raise ValueError(f"el nº de hoja tiene que estar entre 1 y {2 ** nb - 1}")
+    data = [(n >> (nb - 1 - i)) & 1 for i in range(nb)]
     c = crc4(data)
     return [1] + data + [(c >> (3 - i)) & 1 for i in range(4)] + [1]
 
