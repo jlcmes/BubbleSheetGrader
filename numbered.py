@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hojas numeradas con QR.  Uso: python3 numbered.py [copias] [primer_numero] [es|va] [4|5]"""
+"""Hojas numeradas (nº y código de barras).  Uso: python3 numbered.py [copias] [primer_numero] [es|va] [4|5]"""
 import sys
 from bubblesheet import generate
 

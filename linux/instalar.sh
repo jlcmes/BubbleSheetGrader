@@ -4,7 +4,7 @@
 #   Programa:      ~/.local/share/corrector-hoja-burbujas/app
 #   Componentes:   ~/.local/share/corrector-hoja-burbujas/venv
 #   Accesos:       menú de aplicaciones (Educación) y Escritorio
-VERSION=1.5
+VERSION=1.6
 SRC="$(cd "$(dirname "$0")/.." && pwd)"
 DATA="${XDG_DATA_HOME:-$HOME/.local/share}/corrector-hoja-burbujas"
 APP="$DATA/app"
@@ -26,7 +26,8 @@ command -v python3 >/dev/null 2>&1 || fallo "No se encuentra Python 3. En Lliure
 
 printf '== Instalando %s %s ==\n' "$NAME" "$VERSION"
 mkdir -p "$APP" "$APPS" || fallo "No se puede crear la carpeta $APP"
-for f in corrector_omr.py corregir.sh requirements-corrector.txt layout_omr_v1.1_4.json layout_omr_v1.1_5.json; do
+rm -f "$APP"/layout_omr_v*_*.json
+for f in corrector_omr.py corregir.sh requirements-corrector.txt layout_omr_v1.1_4.json layout_omr_v1.1_5.json layout_omr_v1.2_4.json layout_omr_v1.2_5.json; do
   cp -f "$SRC/$f" "$APP/" || fallo "No se ha podido copiar $f"
 done
 cp -f "$SRC/linux/corrector.png" "$SRC/linux/desinstalar.sh" "$APP/" 2>/dev/null

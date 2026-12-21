@@ -8,7 +8,7 @@ const ready = (async () => {
   if (m && typeof m.then === 'function' && !m.Mat) m = await m;
   if (!m.Mat) await new Promise(r => { m.onRuntimeInitialized = r; });
   cvm = m;
-  const layouts = await Promise.all([4, 5].map(n => fetch(`layouts/layout_omr_v1.1_${n}.json`).then(r => r.json())));
+  const layouts = await Promise.all(['1.1_4', '1.1_5', '1.2_4', '1.2_5'].map(n => fetch(`layouts/layout_omr_v${n}.json`).then(r => r.json())));
   reader = OMR.createReader(cvm, layouts, { jsQR: self.jsQR });
   postMessage({ type: 'ready' });
 })().catch(err => postMessage({ type: 'fatal', error: String(err && err.message || err) }));

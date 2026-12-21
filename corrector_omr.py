@@ -49,7 +49,7 @@ except (ImportError, AttributeError) as _e:             # mensaje claro en vez d
         input("Pulsa Enter para salir.")
     sys.exit(1)
 
-VERSION = "1.5"                             # versión del programa (las hojas siguen siendo la plantilla v1.1)
+VERSION = "1.6"                             # versión del programa (lee las hojas v1.1 y v1.2)
 HERE = Path(__file__).resolve().parent
 PPM = 10                                    # píxeles por mm de la hoja enderezada
 IMG_EXT = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".bmp", ".webp"}
@@ -63,6 +63,8 @@ CROSS_CORNER = 0.30                         # tinta en esquina = trazo de X
 INK_LEVEL = 170                             # tinta = más oscuro que el 170/255 (2/3) del papel de alrededor
 BG_KERNEL = 17                              # cierre morfológico (a 1/4) para quitar las marcas del fondo: 6,8 mm
 ARUCO_MM = 9.0                              # lado de las marcas ArUco
+# marcas de sincronismo a los lados de las 20 filas de respuestas (centro, mm): iguales en todas las plantillas
+TIMING_MM = [(x, 142.2 + 6.7 * r) for x in (11.5, 199.5) for r in range(20)]
 ALIGN_R = 40                                # búsqueda del ajuste fino de cada fila de burbujas: ±4 mm
 OUTSIDE_INK = 0.30                          # tinta alrededor de una burbuja vacía (rodeada, ✓...): dudosa
 
@@ -140,11 +142,14 @@ def parse_dropped(text):
 # =========================================================================== lector
 class SheetReader:
     def __init__(self, folder=HERE):
-        self.layouts = {}
+        # plantillas por versión de hoja: v1.1 (QR abajo, banda «RESPUESTAS») y v1.2 (código de barras en la cabecera)
+        self.layouts, self.layouts12 = {}, {}
         for f in sorted(Path(folder).glob("layout_omr_v*_*.json")):
             with open(f, encoding="utf-8") as fh:
                 L = json.load(fh)
-            self.layouts[len(L["options"])] = L
+            (self.layouts12 if L.get("template") == "OMR1.2" else self.layouts)[len(L["options"])] = L
+        if not self.layouts:
+            self.layouts = dict(self.layouts12)
         if not self.layouts:
             raise FileNotFoundError("No se encuentran los archivos layout_omr_v*.json junto al corrector")
         base = next(iter(self.layouts.values()))
@@ -183,20 +188,105 @@ class SheetReader:
                 break
         return found
 
+    @staticmethod
+    def timing_candidates(gray):
+        """Manchas negras pequeñas y alargadas: candidatas a marcas de sincronismo (centro, ancho, alto)."""
+        h, w = gray.shape
+        scale = min(1.0, 1800 / max(h, w))
+        small = cv2.resize(gray, (round(w * scale), round(h * scale)), interpolation=cv2.INTER_AREA) if scale < 1 else gray
+        bw = cv2.adaptiveThreshold(small, 255, cv2.ADAPTIVE_THRESH_MEAN_C, cv2.THRESH_BINARY_INV, 51, 25)
+        n, _, st, cen = cv2.connectedComponentsWithStats(bw)
+        out = []
+        for i in range(1, n):
+            x, y, ww, hh, a = st[i]
+            if 4 <= max(ww, hh) <= 80 and a >= 0.7 * ww * hh:
+                out.append((cen[i][0] / scale, cen[i][1] / scale, ww / scale, hh / scale))
+        return out
+
+    def rectify_timing(self, gray, found):
+        """Hoja con 1 o 2 esquinas fuera de la foto: endereza con las marcas que se ven y las 40 marcas de
+        sincronismo de los lados de las respuestas (se buscan donde las predice la última homografía)."""
+        ks = sorted(found)
+        src = [p for k in ks for p in found[k]]
+        dst = [p for k in ks for p in self.marker_mm(k)]
+        Mx, _ = cv2.findHomography(np.float32(src), np.float32(dst) * PPM, 0)
+        if Mx is None:
+            return None
+        cands = self.timing_candidates(gray)
+        if not cands:
+            return None
+        cpts = np.float32([(c[0], c[1]) for c in cands])
+        marks = np.float32(TIMING_MM)
+        # se empieza por las marcas cercanas a las esquinas que se ven (ahí la predicción es buena) y se va
+        # ampliando: así no se confunde una fila con la de al lado
+        centers = np.float32([np.mean(self.marker_mm(k), axis=0) for k in ks])
+        near = np.min(np.hypot(marks[:, None, 0] - centers[None, :, 0], marks[:, None, 1] - centers[None, :, 1]), axis=1)
+        ms = []
+        for reach in (45, 75, 110, 150, 400, 400):
+            inv = np.linalg.inv(Mx)
+            pred = cv2.perspectiveTransform((marks * PPM).reshape(-1, 1, 2), inv).reshape(-1, 2)
+            pred2 = cv2.perspectiveTransform(((marks + [0, 1]) * PPM).reshape(-1, 1, 2), inv).reshape(-1, 2)
+            mm = np.linalg.norm(pred2 - pred, axis=1)              # 1 mm de la hoja en la imagen, junto a cada marca
+            ms, ds, used = [], [], set()
+            for j, (px, py) in enumerate(pred):
+                if near[j] > reach:
+                    continue
+                d = np.hypot(cpts[:, 0] - px, cpts[:, 1] - py)
+                i = int(d.argmin())
+                cw, ch = cands[i][2] / mm[j], cands[i][3] / mm[j]          # tamaño en mm (la marca: 2,6 × 1,8)
+                if d[i] <= 2.6 * mm[j] and i not in used and 1.2 <= max(cw, ch) <= 4.5 and 0.8 <= min(cw, ch) <= 3.2:
+                    used.add(i)
+                    ms.append(cpts[i])
+                    ds.append(marks[j])
+            if len(ms) >= 4:
+                Mx, _ = cv2.findHomography(np.float32(src + ms), (np.float32(dst + ds)) * PPM, 0)
+                if Mx is None:
+                    return None
+        # hacen falta marcas de los DOS lados: con un solo lado la hoja puede quedar girada sin que se note
+        left = sum(1 for d in ds if d[0] < 105)
+        if left < 8 or len(ds) - left < 8:
+            return None
+        return Mx, len(ms)
+
     def rectify(self, gray):
         found = self.detect_markers(gray)
-        if len(found) < 3:
-            return None, ("no se encuentran las marcas de las esquinas" if not found
-                          else f"solo se ven {len(found)} de las 4 marcas de las esquinas")
-        # homografía con las 4 esquinas de cada marca: con 3 marcas sigue corrigiendo la perspectiva
-        ks = sorted(found)
-        src = np.float32([p for k in ks for p in found[k]])
-        dst = np.float32([p for k in ks for p in self.marker_mm(k)]) * PPM
-        Mx, _ = cv2.findHomography(src, dst, 0)
+        if not found:
+            return None, "no se encuentran las marcas de las esquinas"
+        warn = ""
+        if len(found) >= 3:
+            # homografía con las 4 esquinas de cada marca: con 3 marcas sigue corrigiendo la perspectiva
+            ks = sorted(found)
+            src = np.float32([p for k in ks for p in found[k]])
+            dst = np.float32([p for k in ks for p in self.marker_mm(k)]) * PPM
+            Mx, _ = cv2.findHomography(src, dst, 0)
+            if len(found) == 3:
+                warn = "falta una marca de esquina (leída con las otras tres)"
+        else:
+            r = self.rectify_timing(gray, found)
+            if r is None:
+                return None, f"solo se ven {len(found)} de las 4 marcas de las esquinas: saca la hoja entera en la foto"
+            Mx, n = r
+            warn = f"faltan {4 - len(found)} marcas de esquina (leída con las marcas de los lados): revisa la lectura"
         if Mx is None:
             return None, "no se puede enderezar la hoja"
         rect = cv2.warpPerspective(gray, Mx, (self.W, self.H), flags=cv2.INTER_AREA, borderValue=255)
-        return rect, ("" if len(found) == 4 else "falta una marca de esquina (leída con las otras tres)")
+        self._geom = (np.linalg.inv(Mx), gray.shape)
+        return rect, warn
+
+    def outside_photo(self, L, off):
+        """Preguntas con alguna burbuja fuera de la foto (o a menos de 1 mm del borde): se leerían en blanco."""
+        inv, (h, w) = self._geom
+        out = []
+        for q, opts in L["answers"].items():
+            dx, dy = off.get(int(q), (0, 0))
+            bw, bh = L["bubble_size"]
+            mx, my = (bw / 2 + 1) * PPM, (bh / 2 + 1) * PPM            # la burbuja entera y 1 mm alrededor
+            pts = np.float32([(x * PPM + dx + sx * mx, y * PPM + dy + sy * my) for x, y in opts.values()
+                              for sx in (-1, 1) for sy in (-1, 1)]).reshape(-1, 1, 2)
+            img = cv2.perspectiveTransform(pts, inv).reshape(-1, 2)
+            if (img[:, 0].min() < 2 or img[:, 1].min() < 2 or img[:, 0].max() > w - 3 or img[:, 1].max() > h - 3):
+                out.append(int(q))
+        return sorted(out)
 
     @staticmethod
     def dark_map(rect):
@@ -308,9 +398,31 @@ class SheetReader:
             patch = dark[int(py - r):int(py + r), int(px - r):int(px + r)]
             hits.append(bool(patch.size) and patch.mean() > CROSS_CORNER)
         tl, tr, br, bl = hits
-        return (tl and br) or (tr and bl)
+        if (tl and br) or (tr and bl):
+            return True
+        # X dibujada cruzando la burbuja (no de esquina a esquina): sus trazos salen por dos sectores diagonales
+        # opuestos de un anillo exterior, y no por los lados (eso sería un relleno que se sale)
+        def sector(deg, half):
+            on = n = 0
+            for t in range(deg - half, deg + half + 1, 5):
+                ct, st = math.cos(math.radians(t)), math.sin(math.radians(t))
+                for d in (0.5, 0.85, 1.2, 1.55, 1.9):
+                    px = int(math.floor((cx + (w / 2 + d) * ct) * PPM + 0.5))
+                    py = int(math.floor((cy + (h / 2 + d) * st) * PPM + 0.5))
+                    if 0 <= px < dark.shape[1] and 0 <= py < dark.shape[0]:
+                        n += 1
+                        on += int(dark[py, px])
+            return on / n if n else 0.0
+        d1, d2, d3, d4 = (sector(t, 20) for t in (225, 315, 45, 135))          # tl, tr, br, bl
+        side = max(sector(t, 10) for t in (0, 90, 180, 270))
+        for u, v in ((d1, d3), (d2, d4)):                 # trazos finos de bolígrafo: basta ~1/10 del sector
+            if min(u, v) >= 0.1 and min(u, v) > side + 0.02 and (u + v) / 2 >= 0.18:
+                return True
+        return False
 
     def read_qr(self, rect):
+        if not self.base.get("qr"):
+            return None, None
         x, y, w, h = self.base["qr"]
         m = 3                                   # margen (mm): el QR puede quedar algo desplazado si la hoja se curva
         crop = rect[int((y - m) * PPM):int((y + h + m) * PPM), int((x - m) * PPM):int((x + w + m) * PPM)]
@@ -329,9 +441,25 @@ class SheetReader:
                     pass
         return None, None
 
-    def read_num_code(self, rect):
-        """Nº de hoja en bloques gruesos (hojas v1.5): se lee aunque el QR salga borroso o esté tapado."""
-        nc = self.base.get("num_code") or NUM_CODE
+    def is_v12(self, rect):
+        """Hoja v1.2: donde la v1.1 tiene la banda negra «RESPUESTAS» (junto a la NOTA) ahora está el MODELO, en blanco."""
+        if not self.layouts12:
+            return False
+        zone = rect[int(131.5 * PPM):int(135.5 * PPM), int(150 * PPM):int(158 * PPM)]
+        paper = float(np.median(rect))
+        return float((zone < 0.5 * paper).mean()) < 0.5
+
+    def code_ink(self, rect, nc):
+        """Tinta en la franja del código de la cabecera (v1.2): hay código impreso aunque no se pueda leer."""
+        x0 = nc["x0"]
+        x1 = x0 + (nc["n"] - 1) * nc["pitch"] + nc["w"]
+        zone = rect[int((nc["y"] - nc["h"] / 2 + 1) * PPM):int((nc["y"] + nc["h"] / 2 - 1) * PPM), int(x0 * PPM):int(x1 * PPM)]
+        paper = float(np.median(rect))
+        return bool(zone.size) and float((zone < 0.6 * paper).mean()) > 0.12
+
+    def read_num_code(self, rect, nc=None):
+        """Nº de hoja en bloques gruesos (abajo en las hojas de la v1.5, en la cabecera en las v1.2)."""
+        nc = nc or self.base.get("num_code") or NUM_CODE
         d = rect.ravel()[::7]
         hist = np.bincount(d, minlength=256).cumsum()
         paper = int(np.searchsorted(hist, d.size / 2))     # igual que medianSample() de la versión web
@@ -355,7 +483,7 @@ class SheetReader:
                     break
             if len(bits) != n or bits[0] != 1 or bits[-1] != 1:
                 continue
-            data, chk = bits[1:11], bits[11:15]
+            data, chk = bits[1:-5], bits[-5:-1]           # nº en binario y CRC-4
             num = int("".join(map(str, data)), 2)
             if num and crc4(data) == int("".join(map(str, chk)), 2):
                 return num
@@ -390,8 +518,15 @@ class SheetReader:
         res = {"error": "", "avisos": [warn] if warn else [], "rect": rect}
         if bw_scan(rect):
             res["avisos"].append("escaneo en blanco y negro: las marcas flojas pueden perderse (escanea en gris)")
-        res["hoja"], qr_n = self.read_qr(rect)
-        code_n = self.read_num_code(rect)
+        v12 = self.is_v12(rect)
+        if v12:                                    # hoja v1.2: sin QR, nº en código de barras en la cabecera
+            nc12 = next(iter(self.layouts12.values()))["num_code"]
+            res["hoja"], qr_n = None, None
+            code_n = self.read_num_code(rect, nc12)
+        else:
+            res["hoja"], qr_n = self.read_qr(rect)
+            code_n = self.read_num_code(rect)
+        res["plantilla"] = "1.2" if v12 else "1.1"
         if res["hoja"] is None and code_n:
             res["hoja"] = code_n
         elif res["hoja"] and code_n and code_n != res["hoja"]:
@@ -400,11 +535,14 @@ class SheetReader:
         qx, qy = 105 * PPM, 282 * PPM
         zone = rect[int(qy - 6 * PPM):int(qy + 6 * PPM), int(qx - 6 * PPM):int(qx + 6 * PPM)]
         paper = float(np.median(rect))
-        res["tiene_qr"] = (bool(zone.size) and float((zone < 0.6 * paper).mean()) > 0.15) or bool(code_n)
+        if v12:
+            res["tiene_qr"] = bool(code_n) or self.code_ink(rect, nc12)
+        else:
+            res["tiene_qr"] = (bool(zone.size) and float((zone < 0.6 * paper).mean()) > 0.15) or bool(code_n)
         if res["tiene_qr"] and res["hoja"] is None:
-            res["avisos"].append("QR no leído")
+            res["avisos"].append("código de barras no leído" if v12 else "QR no leído")
         nopts = qr_n if qr_n in self.layouts else self.choose_layout(dark)
-        L = self.layouts[nopts]
+        L = (self.layouts12 if v12 and nopts in self.layouts12 else self.layouts)[nopts]
         res["opciones"], res["layout"] = nopts, L
 
         off = self.offsets(dark, L)
@@ -453,6 +591,10 @@ class SheetReader:
             if note:
                 doubts[qi] = ", ".join(note)
         res.update(respuestas=answers, marcas=marks, dudas=doubts)
+        fuera = self.outside_photo(L, off)
+        if fuera:
+            res["fuera"] = fuera
+            res["avisos"].append(f"preguntas {fmt_ranges(fuera)} fuera de la foto: no se han podido leer")
         return res
 
     def review_image(self, res, key=None):
@@ -603,6 +745,18 @@ def crc4(bits):
     return crc
 
 
+def fmt_ranges(nums):
+    """[1, 2, 3, 7, 9, 10] -> '1-3, 7, 9-10'"""
+    out, i = [], 0
+    while i < len(nums):
+        j = i
+        while j + 1 < len(nums) and nums[j + 1] == nums[j] + 1:
+            j += 1
+        out.append(str(nums[i]) if i == j else f"{nums[i]}-{nums[j]}")
+        i = j + 1
+    return ", ".join(out)
+
+
 def bw_scan(rect):
     """Escaneo en blanco y negro: casi no hay grises (las marcas flojas se pierden)."""
     s = rect[::3, ::3]
@@ -615,6 +769,12 @@ ROUNDING = [(0.01, "sin redondear (2 decimales)"), (0.1, "a 1 decimal"), (0.25, 
             (0.5, "a medios puntos (0,5)"), (1.0, "a enteros")]
 
 
+VARIAS = {"exactas": "hay que marcarlas todas (si marca solo parte, es fallo y resta)",
+          "cualquiera": "si marca solo parte, cuenta como acierto",
+          "proporcional": "si marca solo parte, suma la parte proporcional (sin restar)",
+          "neutra": "si marca solo parte, ni suma ni resta"}
+
+
 class Opciones:
     """Cómo se calcula la nota. Se puede pasar en lugar del número de penalización."""
 
@@ -622,7 +782,7 @@ class Opciones:
         self.penalty = float(penalizacion)
         self.sobre = float(sobre) if float(sobre) > 0 else 10.0
         self.paso = float(paso) if float(paso) > 0 else 0.01
-        self.varias = "cualquiera" if varias == "cualquiera" else "exactas"
+        self.varias = varias if varias in VARIAS else "exactas"
         self.lista = [n.strip() for n in (lista or [])]
         while self.lista and not self.lista[-1]:
             self.lista.pop()
@@ -630,7 +790,7 @@ class Opciones:
     def describe(self):
         r = dict(ROUNDING).get(self.paso, f"a múltiplos de {self.paso:g}")
         return (f"Penalización: {penalty_label(self.penalty)} · nota sobre {self.sobre:g} · redondeo {r} · "
-                f"varias correctas: {'vale cualquiera de ellas' if self.varias == 'cualquiera' else 'hay que marcar exactamente esas'}")
+                f"varias correctas: {VARIAS[self.varias]}")
 
 
 def as_opts(p):
@@ -652,14 +812,23 @@ def grade(answers, key, penalty=0.0):
         if not a:
             blank += 1
             detail[q] = "blank"
-        elif set(a) == set(k) or (o.varias == "cualquiera" and len(k) > 1 and set(a) <= set(k)):
+        elif set(a) == set(k):
             ok += 1
             detail[q] = "ok"
+        elif len(k) > 1 and set(a) < set(k) and o.varias != "exactas":
+            # solo parte de las correctas (y ninguna incorrecta)
+            if o.varias == "cualquiera":
+                ok += 1
+                detail[q] = "ok"
+            else:
+                ok += len(a) / len(k) if o.varias == "proporcional" else 0
+                detail[q] = "part"
         else:
             bad += 1
             detail[q] = "bad"
     n = len(key)
-    return ok, bad, blank, round_step(max(0.0, (ok - o.penalty * bad) / n * o.sobre), o.paso) if n else 0.0, detail
+    score = round_step(max(0.0, (ok - o.penalty * bad) / n * o.sobre), o.paso) if n else 0.0
+    return (round(ok, 2) if ok != int(ok) else int(ok)), bad, blank, score, detail
 
 
 def read_name_list(path):
@@ -812,7 +981,7 @@ def write_excel(path, rows, keys, penalty):
     for c in ws[1]:
         c.font, c.fill = bold, hfill
         c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
-    colors = {"ok": "C6EFCE", "bad": "FFC7CE", "blank": "EDEDED"}
+    colors = {"ok": "C6EFCE", "bad": "FFC7CE", "blank": "EDEDED", "part": "DDEBF7"}
     thin = Side(style="thin", color="BBBBBB")
     o = as_opts(penalty)
     rows = list(rows)
@@ -879,18 +1048,18 @@ def write_excel(path, rows, keys, penalty):
                  f"redondeada {dict(ROUNDING).get(o.paso, f'a múltiplos de {o.paso:g}')}"],
         ["Penalización", penalty_label(o.penalty)],
         ["Verde", "respuesta correcta"], ["Rojo", "respuesta incorrecta"], ["Gris", "en blanco"],
+        ["Azul", "solo parte de las correctas (según la opción elegida)"],
         ["Amarillo", "revisar a mano: marca dudosa, tachadura o aviso"],
         ["Alumno/a", "sale de la lista de clase (línea 1 = hoja 1); si no la pusiste, rellénala tú"],
         ["Tachadas", "una burbuja rellena con una X grande encima no cuenta"],
-        ["Varias correctas", "vale marcar cualquiera de ellas (sin marcar ninguna incorrecta)" if o.varias == "cualquiera"
-         else "si la clave tiene varias, hay que marcar exactamente esas"],
+        ["Varias correctas", "marcarlas todas es acierto; marcar alguna incorrecta es fallo; " + VARIAS[o.varias]],
         ["No presentado", "nº de hoja que falta entre los leídos: se deja la fila para que la lista no se descuadre"],
         ["Hoja en blanco", "sin ninguna respuesta: nota 0, avisada para que compruebes si el alumno/a no se presentó"],
         ["Versión", f"corrector OMR v{VERSION}"],
     ]:
         info.append(line)
     for row in info.iter_rows(min_col=1, max_col=1):
-        c = {"Verde": "C6EFCE", "Rojo": "FFC7CE", "Gris": "EDEDED", "Amarillo": "FFEB9C"}.get(row[0].value)
+        c = {"Verde": "C6EFCE", "Rojo": "FFC7CE", "Gris": "EDEDED", "Azul": "DDEBF7", "Amarillo": "FFEB9C"}.get(row[0].value)
         if c:
             row[0].fill = PatternFill("solid", fgColor=c)
         row[0].font = Font(bold=True)
@@ -1090,7 +1259,7 @@ textarea{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius
 <div class="opts">
 <label>Nota sobre <input id="osobre" value="10" inputmode="decimal" style="width:70px"></label>
 <label>Redondeo <select id="opaso"><option value="0.01">sin redondear (2 decimales)</option><option value="0.1">a 1 decimal</option><option value="0.25">a cuartos (0,25)</option><option value="0.5">a medios puntos (0,5)</option><option value="1">a enteros</option></select></label>
-<label>Si una pregunta tiene varias correctas <select id="ovarias"><option value="exactas">hay que marcar exactamente esas</option><option value="cualquiera">vale cualquiera de ellas</option></select></label>
+<label>Preguntas con varias correctas: si el alumno marca solo parte de ellas <select id="ovarias"><option value="exactas">es fallo (resta)</option><option value="cualquiera">es acierto</option><option value="proporcional">suma la parte proporcional, sin restar</option><option value="neutra">ni suma ni resta</option></select></label>
 <label style="flex-basis:100%">Lista de clase (opcional): pega los nombres, uno por línea, en el orden de los números de hoja. Saldrán en la columna Alumno/a del Excel.
 <textarea id="olista" rows="5" placeholder="GARCÍA LÓPEZ, Ana&#10;MARTÍNEZ PÉREZ, Luis&#10;…"></textarea></label>
 </div></details>
@@ -1132,7 +1301,7 @@ async function up(files,role){await ready;if(dead)return;const errs=[];let i=0;
 function mode(j){junto=j;$('#m1').classList.toggle('on',!j);$('#m2').classList.toggle('on',j);$('#sk').hidden=j;
  $('#h2s').textContent=j?'1. Escaneo con la clave y los exámenes':'2. Exámenes de los alumnos';
  $('#h2c').textContent=j?'2. Corregir':'3. Corregir';
- $('#hs').textContent=j?'Arrastra todo junto. La clave tiene que ser una hoja SIN número (sin QR) y puede ir en cualquier página; si hay varios modelos, una clave por modelo con su MODELO marcado. Los exámenes, en hojas numeradas.':'Fotos o PDF escaneados (un PDF puede tener muchas páginas). Puedes arrastrar varios a la vez o una carpeta entera.';
+ $('#hs').textContent=j?'Arrastra todo junto. La clave tiene que ser una hoja SIN número (sin código de barras) y puede ir en cualquier página; si hay varios modelos, una clave por modelo con su MODELO marcado. Los exámenes, en hojas numeradas.':'Fotos o PDF escaneados (un PDF puede tener muchas páginas). Puedes arrastrar varios a la vez o una carpeta entera.';
  $('#ds').textContent=j?'Arrastra aquí el escaneo completo (clave + exámenes) o haz clic para elegirlo':'Arrastra aquí los exámenes (archivos o carpeta) o haz clic para elegirlos';draw()}
 $('#m1').onclick=()=>mode(false);$('#m2').onclick=()=>mode(true);
 function pen(){const v=document.querySelector('input[name=p]:checked').value;return v=='otro'?$('#pother').value.trim():v}
@@ -1398,8 +1567,9 @@ def main():
     ap.add_argument("--penalizacion", default="0", help="lo que resta cada fallo: 0, 1, 1/2, 1/3, 1/4 o un número")
     ap.add_argument("--sobre", default="10", help="nota máxima (por defecto 10)")
     ap.add_argument("--redondeo", default="0.01", help="redondear la nota a múltiplos de: 0.01 (sin redondear), 0.1, 0.25, 0.5 o 1")
-    ap.add_argument("--varias", choices=["exactas", "cualquiera"], default="exactas",
-                    help="preguntas con varias correctas: hay que marcar exactamente esas o vale cualquiera de ellas")
+    ap.add_argument("--varias", choices=list(VARIAS), default="exactas",
+                    help="preguntas con varias correctas, si se marca solo parte: exactas = fallo; cualquiera = acierto; "
+                         "proporcional = parte proporcional sin restar; neutra = ni suma ni resta")
     ap.add_argument("--lista", help="lista de clase (TXT, CSV o XLSX): un nombre por línea en el orden de los números de hoja")
     ap.add_argument("--consola", action="store_true", help="modo consola: arrastrar archivos al terminal")
     ap.add_argument("--sin-navegador", action="store_true", help="no abrir el navegador automáticamente")

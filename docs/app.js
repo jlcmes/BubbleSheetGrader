@@ -1,13 +1,13 @@
-/* Corrector Hoja de Burbujas · versión web 1.5 (interfaz) */
+/* Corrector Hoja de Burbujas · versión web 1.6 (interfaz) */
 'use strict';
-const VERSION = '1.5';
+const VERSION = '1.6';
 const $ = s => document.querySelector(s);
 const STORE = 'omr-sesion-v1';
 
 // ------------------------------------------------------------------ estado
 const S = { sheets: [], penalty: 0, penCode: '0', nextId: 1, opts: { sobre: 10, paso: 0.01, varias: 'exactas', lista: [] } };
 const revImages = new Map();          // id -> {w,h,url(ObjectURL de la imagen de revisión)}
-let layouts = {};                     // nº de opciones -> layout (para dibujar la revisión)
+let layouts = {}, layouts12 = {};        // nº de opciones -> layout (para dibujar la revisión), por versión de hoja
 
 function save() {
   try {
@@ -380,7 +380,7 @@ function openReview(id) {
     im.onload = () => {
       cv.width = img.w; cv.height = img.h;
       const ctx = cv.getContext('2d'); ctx.drawImage(im, 0, 0);
-      const L = layouts[s.res.opciones]; if (!L) return;
+      const L = (s.res.plantilla === '1.2' && layouts12[s.res.opciones]) ? layouts12[s.res.opciones] : layouts[s.res.opciones]; if (!L) return;
       const [bw, bh] = L.bubble_size, k = img.scale;
       ctx.lineWidth = 2.2;
       for (const [q, opts] of Object.entries(L.answers)) {
@@ -451,7 +451,7 @@ $('#revEdit').addEventListener('change', e => {
     const dup = v && S.sheets.find(x => x !== s && x.role === 'alumno' && x.res.hoja === n);
     if (dup && !confirm(`Ya hay otra hoja con el nº ${n}. ¿Ponerlo igualmente?`)) { e.target.value = s.res.hoja != null ? s.res.hoja : ''; return; }
     s.res.hoja = v ? n : null; s.res.hojaManual = true;
-    s.res.avisos = (s.res.avisos || []).filter(a => !/QR no leído|hoja sin número con NIA/.test(a));
+    s.res.avisos = (s.res.avisos || []).filter(a => !/QR no leído|código de barras no leído|hoja sin número con NIA/.test(a));
   } else return;
   save(); render();
   const y = $('#dlgRev').querySelector('.dlg-b').scrollTop;
@@ -502,7 +502,7 @@ async function buildExcel() {
   for (let q = 1; q <= nq; q++) head.push('P' + q);
   ws.addRow(head);
   ws.getRow(1).eachCell(c => { c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF222222' } }; c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; });
-  const colors = { ok: 'FFC6EFCE', bad: 'FFFFC7CE', blank: 'FFEDEDED' };
+  const colors = { ok: 'FFC6EFCE', bad: 'FFFFC7CE', blank: 'FFEDEDED', part: 'FFDDEBF7' };
   // una fila «No presentado» por cada nº de hoja que falta: al pegar la columna Nota junto a la lista no se descuadra
   const nums = new Set(rows.map(r => r.hoja).filter(h => h));
   const all = rows.slice();
@@ -544,11 +544,11 @@ async function buildExcel() {
   const pasoTxt = { 0.01: 'sin redondear (2 decimales)', 0.1: 'a 1 decimal', 0.25: 'a cuartos (0,25)', 0.5: 'a medios puntos (0,5)', 1: 'a enteros' }[S.opts.paso] || ('a múltiplos de ' + S.opts.paso);
   [['Nota', `(aciertos − penalización × fallos) / nº de preguntas de la clave × ${fmt(S.opts.sobre)} (mínimo 0), redondeada ${pasoTxt}`],
    ['Penalización', OMR.penaltyLabel(S.penalty)],
-   ['Verde', 'respuesta correcta'], ['Rojo', 'respuesta incorrecta'], ['Gris', 'en blanco'],
+   ['Verde', 'respuesta correcta'], ['Rojo', 'respuesta incorrecta'], ['Gris', 'en blanco'], ['Azul', 'solo parte de las correctas (según la opción elegida)'],
    ['Amarillo', 'revisar a mano: marca dudosa, tachadura o aviso'],
    ['Alumno/a', 'sale de la lista de clase (línea 1 = hoja 1); si no la pusiste, rellénala tú'],
    ['Tachadas', 'una burbuja rellena con una X grande encima no cuenta'],
-   ['Varias correctas', S.opts.varias === 'cualquiera' ? 'vale marcar cualquiera de ellas (sin marcar ninguna incorrecta)' : 'si la clave tiene varias, hay que marcar exactamente esas'],
+   ['Varias correctas', 'marcarlas todas es acierto; marcar alguna incorrecta es fallo; ' + ({ exactas: 'hay que marcarlas todas (si marca solo parte, es fallo y resta)', cualquiera: 'si marca solo parte, cuenta como acierto', proporcional: 'si marca solo parte, suma la parte proporcional (sin restar)', neutra: 'si marca solo parte, ni suma ni resta' }[S.opts.varias] || '')],
    ['No presentado', 'nº de hoja que falta entre los leídos: se deja la fila para que la lista no se descuadre'],
    ['Hoja en blanco', 'sin ninguna respuesta: nota 0, avisada y fuera de la media, por si el alumno/a no se presentó'],
    ['Versión', 'Corrector Hoja de Burbujas (web) v' + VERSION]].forEach(l => lg.addRow(l));
@@ -691,8 +691,8 @@ $('#scanClose').onclick = stopScan;
 (async () => {
   load(); restorePenalty(); restoreOpts();
   try {
-    const ls = await Promise.all([4, 5].map(n => fetch(`layouts/layout_omr_v1.1_${n}.json`).then(r => r.json())));
-    for (const L of ls) layouts[L.options.length] = L;
+    const ls = await Promise.all(['1.1_4', '1.1_5', '1.2_4', '1.2_5'].map(n => fetch(`layouts/layout_omr_v${n}.json`).then(r => r.json())));
+    for (const L of ls) (L.template === 'OMR1.2' ? layouts12 : layouts)[L.options.length] = L;
   } catch (e) {}
   render();
   if (S.sheets.length) { toast(`Recuperada la corrección anterior (${S.sheets.length} hojas)`); restoreImages(); }

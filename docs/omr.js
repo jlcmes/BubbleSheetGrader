@@ -1,5 +1,5 @@
 /*
- * Núcleo OMR del Corrector Hoja de Burbujas (versión web 1.5).
+ * Núcleo OMR del Corrector Hoja de Burbujas (versión web 1.6).
  * Traducción a JavaScript del lector de corrector_omr.py: mismas marcas ArUco,
  * mismas coordenadas (layout_omr_v1.1_*.json) y mismos umbrales.
  * Funciona en un Web Worker (importScripts) y en Node (require) para las pruebas.
@@ -17,6 +17,9 @@
   const INK_LEVEL = 170;          // tinta = más oscuro que el 170/255 (2/3) del papel de alrededor
   const BG_KERNEL = 17;           // cierre morfológico (a 1/4) para quitar las marcas del fondo: 6,8 mm
   const ARUCO_MM = 9.0;           // lado de las marcas ArUco
+  // marcas de sincronismo a los lados de las 20 filas de respuestas (centro, mm): iguales en todas las plantillas
+  const TIMING_MM = [];
+  for (const x of [11.5, 199.5]) for (let r = 0; r < 20; r++) TIMING_MM.push([x, 142.2 + 6.7 * r]);
   const ALIGN_R = 40;             // búsqueda del ajuste fino de cada fila de burbujas: ±4 mm
   const OUTSIDE_INK = 0.30;       // tinta alrededor de una burbuja vacía (rodeada, ✓...): dudosa
   const MODELS = 'ABCD';
@@ -24,9 +27,11 @@
 
   function createReader(cv, layoutList, opts) {
     opts = opts || {};
-    const layouts = {};
-    for (const L of layoutList) layouts[L.options.length] = L;
-    const base = layoutList[0];
+    // plantillas por versión de hoja: v1.1 (QR abajo, banda «RESPUESTAS») y v1.2 (código de barras en la cabecera)
+    const layouts = {}, layouts12 = {};
+    for (const L of layoutList) (L.template === 'OMR1.2' ? layouts12 : layouts)[L.options.length] = L;
+    if (!Object.keys(layouts).length) Object.assign(layouts, layouts12);
+    const base = Object.values(layouts)[0];
     const W = Math.round(base.page_mm[0] * PPM), H = Math.round(base.page_mm[1] * PPM);
     const params = new cv.aruco_DetectorParameters();
     params.cornerRefinementMethod = cv.CORNER_REFINE_SUBPIX;
@@ -68,28 +73,100 @@
       return found;
     }
 
+    // homografía (src y dst: [[x, y], ...]) como array 3×3, o null
+    function homography(src, dst) {
+      const n = src.length;
+      const s = cv.matFromArray(n, 1, cv.CV_32FC2, src.flat()), d = cv.matFromArray(n, 1, cv.CV_32FC2, dst.flat());
+      const M = cv.findHomography(s, d, 0);
+      s.delete(); d.delete();
+      if (M.empty()) { M.delete(); return null; }
+      const h = Array.from(M.data64F); M.delete();
+      return h;
+    }
+    function applyH(h, x, y) {
+      const w = h[6] * x + h[7] * y + h[8];
+      return [(h[0] * x + h[1] * y + h[2]) / w, (h[3] * x + h[4] * y + h[5]) / w];
+    }
+    function invH(m) {
+      const [a, b, c, d, e, f, g, h, i] = m;
+      const A = e * i - f * h, B = -(d * i - f * g), C = d * h - e * g;
+      const det = a * A + b * B + c * C;
+      return [A, -(b * i - c * h), b * f - c * e, B, a * i - c * g, -(a * f - c * d), C, -(a * h - b * g), a * e - b * d].map(v => v / det);
+    }
+    // manchas negras pequeñas y alargadas: candidatas a marcas de sincronismo ([x, y, ancho, alto])
+    function timingCandidates(gray) {
+      const scale = Math.min(1, 1800 / Math.max(gray.cols, gray.rows));
+      const small = new cv.Mat(), bw = new cv.Mat(), lab = new cv.Mat(), st = new cv.Mat(), cen = new cv.Mat();
+      if (scale < 1) cv.resize(gray, small, new cv.Size(Math.round(gray.cols * scale), Math.round(gray.rows * scale)), 0, 0, cv.INTER_AREA);
+      else gray.copyTo(small);
+      cv.adaptiveThreshold(small, bw, 255, cv.ADAPTIVE_THRESH_MEAN_C, cv.THRESH_BINARY_INV, 51, 25);
+      const n = cv.connectedComponentsWithStats(bw, lab, st, cen);
+      const out = [];
+      for (let i = 1; i < n; i++) {
+        const ww = st.intAt(i, 2), hh = st.intAt(i, 3), a = st.intAt(i, 4);
+        if (Math.max(ww, hh) >= 4 && Math.max(ww, hh) <= 80 && a >= 0.7 * ww * hh)
+          out.push([cen.doubleAt(i, 0) / scale, cen.doubleAt(i, 1) / scale, ww / scale, hh / scale]);
+      }
+      [small, bw, lab, st, cen].forEach(m => m.delete());
+      return out;
+    }
+    // hoja con 1 o 2 esquinas fuera de la foto: endereza con las marcas que se ven y las 40 marcas de sincronismo
+    function rectifyTiming(gray, found, keys) {
+      const src = [], dst = [];
+      for (const k of keys) { found[k].forEach(p => src.push([p[0], p[1]])); markerMM(k).forEach(p => dst.push([p[0], p[1]])); }
+      let h = homography(src, dst.map(p => [p[0] * PPM, p[1] * PPM]));
+      if (!h) return null;
+      const cands = timingCandidates(gray);
+      if (!cands.length) return null;
+      const centers = keys.map(k => { const m = markerMM(k); return [m.reduce((s, p) => s + p[0], 0) / 4, m.reduce((s, p) => s + p[1], 0) / 4]; });
+      const near = TIMING_MM.map(([x, y]) => Math.min(...centers.map(c => Math.hypot(x - c[0], y - c[1]))));
+      let ms = [], ds = [];
+      for (const reach of [45, 75, 110, 150, 400, 400]) {
+        const inv = invH(h);
+        ms = []; ds = []; const used = new Set();
+        TIMING_MM.forEach(([mx, my], j) => {
+          if (near[j] > reach) return;
+          const [px, py] = applyH(inv, mx * PPM, my * PPM), [qx, qy] = applyH(inv, mx * PPM, (my + 1) * PPM);
+          const mm = Math.hypot(qx - px, qy - py);
+          let bi = -1, bd = Infinity;
+          cands.forEach((c, i) => { const dd = Math.hypot(c[0] - px, c[1] - py); if (dd < bd) { bd = dd; bi = i; } });
+          const cw = cands[bi][2] / mm, ch = cands[bi][3] / mm;
+          if (bd <= 2.6 * mm && !used.has(bi) && Math.max(cw, ch) >= 1.2 && Math.max(cw, ch) <= 4.5 && Math.min(cw, ch) >= 0.8 && Math.min(cw, ch) <= 3.2) {
+            used.add(bi); ms.push([cands[bi][0], cands[bi][1]]); ds.push([mx, my]);
+          }
+        });
+        if (ms.length >= 4) {
+          h = homography(src.concat(ms), dst.concat(ds).map(p => [p[0] * PPM, p[1] * PPM]));
+          if (!h) return null;
+        }
+      }
+      // hacen falta marcas de los DOS lados: con un solo lado la hoja puede quedar girada sin que se note
+      const left = ds.filter(d => d[0] < 105).length;
+      return (left < 8 || ds.length - left < 8) ? null : h;
+    }
+
     function rectify(gray) {
       const found = detectCorners(gray);
       const keys = Object.keys(found).sort();
-      if (keys.length < 3) {
-        return { rect: null, warn: keys.length ? `solo se ven ${keys.length} de las 4 marcas de las esquinas`
-          : 'no se encuentran las marcas de las esquinas' };
+      if (!keys.length) return { rect: null, warn: 'no se encuentran las marcas de las esquinas' };
+      let h, warn = '';
+      if (keys.length >= 3) {
+        // homografía con las 4 esquinas de cada marca: con 3 marcas sigue corrigiendo la perspectiva
+        const src = [], dst = [];
+        for (const k of keys) { found[k].forEach(p => src.push([p[0], p[1]])); markerMM(k).forEach(p => dst.push([p[0] * PPM, p[1] * PPM])); }
+        h = homography(src, dst);
+        if (keys.length === 3) warn = 'falta una marca de esquina (leída con las otras tres)';
+      } else {
+        h = rectifyTiming(gray, found, keys);
+        if (!h) return { rect: null, warn: `solo se ven ${keys.length} de las 4 marcas de las esquinas: saca la hoja entera en la foto` };
+        warn = `faltan ${4 - keys.length} marcas de esquina (leída con las marcas de los lados): revisa la lectura`;
       }
-      // homografía con las 4 esquinas de cada marca: con 3 marcas sigue corrigiendo la perspectiva
-      const src = [], dst = [];
-      for (const k of keys) {
-        found[k].forEach(p => src.push(p[0], p[1]));
-        markerMM(k).forEach(p => dst.push(p[0] * PPM, p[1] * PPM));
-      }
-      const n = src.length / 2;
-      const s = cv.matFromArray(n, 1, cv.CV_32FC2, src), d = cv.matFromArray(n, 1, cv.CV_32FC2, dst);
-      const M = cv.findHomography(s, d, 0);
-      s.delete(); d.delete();
-      if (M.empty()) { M.delete(); return { rect: null, warn: 'no se puede enderezar la hoja' }; }
+      if (!h) return { rect: null, warn: 'no se puede enderezar la hoja' };
+      const M = cv.matFromArray(3, 3, cv.CV_64F, h);
       const rect = new cv.Mat();
       cv.warpPerspective(gray, rect, M, new cv.Size(W, H), cv.INTER_AREA, cv.BORDER_CONSTANT, new cv.Scalar(255));
       M.delete();
-      return { rect, warn: keys.length === 4 ? '' : 'falta una marca de esquina (leída con las otras tres)' };
+      return { rect, warn, geom: { inv: invH(h), w: gray.cols, h: gray.rows } };
     }
 
     // ---------------------------------------------------------- tinta
@@ -252,7 +329,25 @@
       const r = 0.55 * PPM;
       const hit = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) =>
         patchMean(dark, (cx + sx * (w / 2 + 0.35)) * PPM, (cy + sy * (h / 2 + 0.35)) * PPM, r) > CROSS_CORNER);
-      return (hit[0] && hit[2]) || (hit[1] && hit[3]);
+      if ((hit[0] && hit[2]) || (hit[1] && hit[3])) return true;
+      // X dibujada cruzando la burbuja (no de esquina a esquina): sus trazos salen por dos sectores diagonales
+      // opuestos de un anillo exterior, y no por los lados (eso sería un relleno que se sale)
+      const sector = (deg, half) => {
+        let on = 0, n = 0;
+        for (let t = deg - half; t <= deg + half; t += 5) {
+          const ct = Math.cos(t * Math.PI / 180), st = Math.sin(t * Math.PI / 180);
+          for (const d of [0.5, 0.85, 1.2, 1.55, 1.9]) {
+            const px = Math.floor((cx + (w / 2 + d) * ct) * PPM + 0.5), py = Math.floor((cy + (h / 2 + d) * st) * PPM + 0.5);
+            if (px >= 0 && px < W && py >= 0 && py < H) { n++; on += dark[py * W + px]; }
+          }
+        }
+        return n ? on / n : 0;
+      };
+      const [d1, d2, d3, d4] = [225, 315, 45, 135].map(t => sector(t, 20));
+      const side = Math.max(...[0, 90, 180, 270].map(t => sector(t, 10)));
+      for (const [u, v] of [[d1, d3], [d2, d4]])          // trazos finos de bolígrafo: basta ~1/10 del sector
+        if (Math.min(u, v) >= 0.1 && Math.min(u, v) > side + 0.02 && (u + v) / 2 >= 0.18) return true;
+      return false;
     }
 
     // ---------------------------------------------------------- QR
@@ -308,8 +403,36 @@
     }
 
     // nº de hoja en bloques gruesos (hojas v1.5): se lee aunque el QR salga borroso o esté tapado
-    function readNumCode(rect) {
-      const nc = base.num_code || NUM_CODE;
+    function median(mat) {                       // como np.median del lector de escritorio
+      const h = new Uint32Array(256), d = mat.data;
+      for (let i = 0; i < d.length; i++) h[d[i]]++;
+      const n = d.length; let acc = 0, lo = -1, hi = -1;
+      for (let v = 0; v < 256; v++) {
+        acc += h[v];
+        if (lo < 0 && acc > Math.floor((n - 1) / 2)) lo = v;
+        if (hi < 0 && acc > Math.floor(n / 2)) { hi = v; break; }
+      }
+      return n % 2 ? hi : (lo + hi) / 2;
+    }
+    function inkFrac(rect, x1, y1, x2, y2, thr) {
+      let on = 0, n = 0; const d = rect.data, cols = rect.cols;
+      for (let y = Math.max(0, y1); y < Math.min(rect.rows, y2); y++)
+        for (let x = Math.max(0, x1); x < Math.min(cols, x2); x++) { n++; if (d[y * cols + x] < thr) on++; }
+      return n ? on / n : 0;
+    }
+    // hoja v1.2: donde la v1.1 tiene la banda negra «RESPUESTAS» (junto a la NOTA) ahora está el MODELO, en blanco
+    function isV12(rect, paper) {
+      if (!Object.keys(layouts12).length) return false;
+      return inkFrac(rect, Math.trunc(150 * PPM), Math.trunc(131.5 * PPM), Math.trunc(158 * PPM), Math.trunc(135.5 * PPM), 0.5 * paper) < 0.5;
+    }
+    // tinta en la franja del código de la cabecera (v1.2): hay código impreso aunque no se pueda leer
+    function codeInk(rect, nc, paper) {
+      const x1 = nc.x0 + (nc.n - 1) * nc.pitch + nc.w;
+      return inkFrac(rect, Math.trunc(nc.x0 * PPM), Math.trunc((nc.y - nc.h / 2 + 1) * PPM), Math.trunc(x1 * PPM), Math.trunc((nc.y + nc.h / 2 - 1) * PPM), 0.6 * paper) > 0.12;
+    }
+
+    function readNumCode(rect, ncArg) {
+      const nc = ncArg || base.num_code || NUM_CODE;
       const thr = 0.6 * medianSample(rect), d = rect.data, cols = rect.cols, rows = rect.rows;
       const rnd = v => Math.floor(v + 0.5);
       for (const [dx, dy] of CODE_SHIFTS) {
@@ -325,7 +448,7 @@
           if (f > 0.6) bits.push(1); else if (f < 0.25) bits.push(0); else break;
         }
         if (bits.length !== nc.n || bits[0] !== 1 || bits[nc.n - 1] !== 1) continue;
-        const data = bits.slice(1, 11), chk = bits.slice(11, 15);
+        const data = bits.slice(1, -5), chk = bits.slice(-5, -1);          // nº en binario y CRC-4
         const num = parseInt(data.join(''), 2);
         if (num && crc4(data) === parseInt(chk.join(''), 2)) return num;
       }
@@ -376,20 +499,24 @@
     // ---------------------------------------------------------- lectura completa
     function read(gray) {
       const t0 = Date.now();
-      const { rect, warn } = rectify(gray);
+      const { rect, warn, geom } = rectify(gray);
       if (!rect) return { error: warn };
       const dark = darkMap(rect);
       const res = { error: '', avisos: warn ? [warn] : [] };
       if (bwScan(rect.data, rect.cols, rect.rows)) res.avisos.push('escaneo en blanco y negro: las marcas flojas pueden perderse (escanea en gris)');
-      const { qr, hasQR } = readQR(rect);
+      const paper = median(rect);
+      const v12 = isV12(rect, paper);
+      const nc12 = v12 ? Object.values(layouts12)[0].num_code : null;
+      const { qr, hasQR } = v12 ? { qr: null, hasQR: false } : readQR(rect);      // la v1.2 no lleva QR
       res.hoja = qr ? qr.hoja : null;
-      const codeN = readNumCode(rect);
+      const codeN = v12 ? readNumCode(rect, nc12) : readNumCode(rect);
+      res.plantilla = v12 ? '1.2' : '1.1';
       if (res.hoja == null && codeN) res.hoja = codeN;
       else if (res.hoja && codeN && codeN !== res.hoja) res.avisos.push(`el QR dice hoja ${res.hoja} y el código de bloques ${codeN}: comprueba el nº`);
-      res.tiene_qr = hasQR || !!codeN;
-      if (res.tiene_qr && res.hoja == null) res.avisos.push('QR no leído');
+      res.tiene_qr = v12 ? (!!codeN || codeInk(rect, nc12, paper)) : (hasQR || !!codeN);
+      if (res.tiene_qr && res.hoja == null) res.avisos.push(v12 ? 'código de barras no leído' : 'QR no leído');
       const nopts = (qr && qr.nopts in layouts) ? qr.nopts : chooseLayout(dark);
-      const L = layouts[nopts];
+      const L = (v12 && layouts12[nopts]) ? layouts12[nopts] : layouts[nopts];
       res.opciones = nopts;
 
       const off = offsets(dark, L);
@@ -434,6 +561,24 @@
         if (cross.length) note.push('tachada ' + cross.join(''));
         if (doubt.length) note.push('marca dudosa ' + doubt.join(''));
         if (note.length) res.dudas[qi] = note.join(', ');
+      }
+      // preguntas con alguna burbuja fuera de la foto (o a menos de 1 mm del borde): se leerían en blanco
+      const fuera = [];
+      for (const [q, optsQ] of Object.entries(L.answers)) {
+        const o = off[q] || [0, 0];
+        const mx = (bw / 2 + 1) * PPM, my = (bh / 2 + 1) * PPM;        // la burbuja entera y 1 mm alrededor
+        const bad = Object.values(optsQ).some(([x, y]) => [[-1, -1], [-1, 1], [1, -1], [1, 1]].some(([sx, sy]) => {
+          const [ix, iy] = applyH(geom.inv, x * PPM + o[0] + sx * mx, y * PPM + o[1] + sy * my);
+          return ix < 2 || iy < 2 || ix > geom.w - 3 || iy > geom.h - 3;
+        }));
+        if (bad) fuera.push(+q);
+      }
+      fuera.sort((a, b) => a - b);
+      if (fuera.length) {
+        res.fuera = fuera;
+        const parts = []; let i = 0;
+        while (i < fuera.length) { let j = i; while (j + 1 < fuera.length && fuera[j + 1] === fuera[j] + 1) j++; parts.push(i === j ? String(fuera[i]) : `${fuera[i]}-${fuera[j]}`); i = j + 1; }
+        res.avisos.push(`preguntas ${parts.join(', ')} fuera de la foto: no se han podido leer`);
       }
 
       // imagen reducida para revisión, con los datos personales tapados
@@ -486,7 +631,7 @@
   function gradeOpts(p) {
     const o = (p && typeof p === 'object') ? p : { penalty: +p || 0 };
     return { penalty: +o.penalty || 0, sobre: +o.sobre > 0 ? +o.sobre : 10, paso: +o.paso > 0 ? +o.paso : 0.01,
-      varias: o.varias === 'cualquiera' ? 'cualquiera' : 'exactas' };
+      varias: ['cualquiera', 'proporcional', 'neutra'].includes(o.varias) ? o.varias : 'exactas' };
   }
   function roundStep(x, paso) {
     if (Math.abs(paso - 0.01) < 1e-9) return Math.round(x * 100) / 100;
@@ -499,15 +644,19 @@
     for (const [q, k] of Object.entries(key)) {
       const a = answers[q] || '';
       const good = a.length === k.length && [...a].every(c => k.includes(c));
-      // «cualquiera»: en las preguntas con varias correctas vale marcar una o varias de ellas (ninguna incorrecta)
-      const any = o.varias === 'cualquiera' && k.length > 1 && [...a].every(c => k.includes(c));
+      // solo parte de las correctas (y ninguna incorrecta)
+      const part = k.length > 1 && a.length < k.length && [...a].every(c => k.includes(c));
       if (!a) { blank++; detail[q] = 'blank'; }
-      else if (good || any) { ok++; detail[q] = 'ok'; }
+      else if (good) { ok++; detail[q] = 'ok'; }
+      else if (part && o.varias !== 'exactas') {
+        if (o.varias === 'cualquiera') { ok++; detail[q] = 'ok'; }
+        else { ok += o.varias === 'proporcional' ? a.length / k.length : 0; detail[q] = 'part'; }
+      }
       else { bad++; detail[q] = 'bad'; }
     }
     const n = Object.keys(key).length;
     const score = n ? roundStep(Math.max(0, (ok - o.penalty * bad) / n * o.sobre), o.paso) : 0;
-    return { ok, bad, blank, score, detail };
+    return { ok: Number.isInteger(ok) ? ok : Math.round(ok * 100) / 100, bad, blank, score, detail };
   }
 
   /* keys: lista de {modelo, clave, etiqueta}. Devuelve {U: clave} o {A: clave, ...}; lanza Error si no cuadra. */

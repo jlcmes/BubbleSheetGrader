@@ -18,7 +18,7 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import mm
 from reportlab.pdfgen import canvas
 
-VERSION = "1.1"
+VERSION = "1.2"
 HERE = Path(__file__).resolve().parent
 W, H = A4
 GRAY = Color(0.45, 0.45, 0.45)
@@ -37,9 +37,10 @@ TEXTS = {
         "lines": [
             "1. Usa bolígrafo negro o azul oscuro, o lápiz 2B.",
             "2. No dobles la hoja ni escribas fuera de los espacios.",
-            "3. Contesta de la 1 a la ______ y marca tu MODELO si lo hay.",
-            "4. NIA y código de examen: solo si te los pide tu profesor/a.",
-            "5. Rellena la burbuja entera; si la rodeas, no se lee:",
+            "3. NIA y código de examen: solo si te los pide tu profesor/a.",
+            "4. Marca tu MODELO solo si te lo pide tu profesor/a.",
+            "5. Rellena la burbuja entera (si la rodeas, no se lee).",
+            "6. Tacha con una X las respuestas que desees anular.",
         ],
         "ok": "CORRECTO", "bad": "INCORRECTO",
         "cap1": "Respuesta: B", "cap2": "Corregida: C",
@@ -60,9 +61,10 @@ TEXTS = {
         "lines": [
             "1. Usa bolígraf negre o blau fosc, o llapis 2B.",
             "2. No doblegues el full ni escrigues fora dels espais.",
-            "3. Respon de la 1 a la ______ i marca el teu MODEL si n'hi ha.",
-            "4. NIA i codi d'examen: només si t'ho demana el professor/a.",
-            "5. Emplena la bombolla sencera; si l'encercles, no es llig:",
+            "3. NIA i codi d'examen: només si t'ho demana el professor/a.",
+            "4. Marca el teu MODEL només si t'ho demana el professor/a.",
+            "5. Emplena la bombolla sencera (si l'encercles, no es llig).",
+            "6. Ratlla amb una X les respostes que vulgues anul·lar.",
         ],
         "ok": "CORRECTE", "bad": "INCORRECTE",
         "cap1": "Resposta: B", "cap2": "Corregida: C",
@@ -225,7 +227,7 @@ def draw_page(c, T, opts, sheet_no, layout):
     for i, t in enumerate(T["lines"]):
         c.drawString(M(ix + 2.5), M(iy_top - 12 - i * 5), t)
 
-    ey = iy_top - 45
+    ey = iy_top - 48
     SP = 5.9
 
     def filled(cx):
@@ -278,7 +280,6 @@ def draw_page(c, T, opts, sheet_no, layout):
             c.ellipse(M(cx - BW / 2 - 1), M(ey - BH / 2 - 1), M(cx + BW / 2 + 1), M(ey + BH / 2 + 1), stroke=1, fill=0)
     c.setFillColor(GRAY)
     c.setFont("Helvetica-Oblique", 5.8)
-    c.drawString(M(ix + 2.5), M(ey - 10), T["note"])
 
     # ---------- código y NIA ----------
     code_grid(112, 234, 4, T["code"], 62, "codigo")
@@ -297,9 +298,6 @@ def draw_page(c, T, opts, sheet_no, layout):
     band_bot = band_top - BAND_H
     first = band_bot - 4.2
     frame_bot = first - 19 * row - 3.6
-
-    c.setFillColor(TINT)
-    c.rect(M(x0), M(band_bot), M(FW), M(BAND_H), stroke=0, fill=1)
 
     def inset(x, w, label, lw):
         y, h = band_bot + 1, BAND_H - 2
@@ -327,8 +325,26 @@ def draw_page(c, T, opts, sheet_no, layout):
         c.setFont("Helvetica-Bold", 12)
         c.drawCentredString(M(nx + NUM_W / 2), M(ny + nh / 2 - 2.1), str(sheet_no))
 
-    # modelo A–D
-    mx, MOD_W = nx + NUM_W + 1, 46
+    # nota (a la derecha) y modelo A–D justo antes
+    NOTA_W, MOD_W = 34, 46
+    nota_x = x0 + FW - 1 - NOTA_W
+    mx = nota_x - 1 - MOD_W
+    # código de barras del nº de hoja, entre el nº y el modelo (bloques gruesos: se leen aunque la foto salga movida)
+    cx0, cx1 = nx + NUM_W + 1, mx - 1
+    c.setStrokeColor(black)
+    c.setLineWidth(0.6)
+    c.rect(M(cx0), M(ny), M(cx1 - cx0), M(nh), stroke=1, fill=0)
+    nc = dict(NUM_CODE)
+    nc["x0"] = round(cx0 + ((cx1 - cx0) - ((nc["n"] - 1) * nc["pitch"] + nc["w"])) / 2, 2)
+    nc["y"] = 297 - (ny + nh / 2)
+    if sheet_no is not None:
+        c.setStrokeColor(GRAY)
+        c.setLineWidth(0.3)
+        for i, bit in enumerate(num_code_bits(sheet_no, nc["n"])):
+            c.setFillColor(black)
+            c.rect(M(nc["x0"] + i * nc["pitch"]), M(297 - nc["y"] - nc["h"] / 2), M(nc["w"]), M(nc["h"]),
+                   stroke=0 if bit else 1, fill=bit)
+    layout["num_code"] = nc
     my_, mh = inset(mx, MOD_W, T["model"], 13.5)
     for k, L in enumerate(MODELS):
         cx, cyb = mx + 18.5 + k * 7.6, my_ + mh / 2
@@ -341,18 +357,7 @@ def draw_page(c, T, opts, sheet_no, layout):
         layout["model"][L] = tpl(cx, cyb)
     layout["model_size"] = [5.8, 4.0]
 
-    # nota
-    NOTA_W = 34
-    nota_x = x0 + FW - 1 - NOTA_W
     inset(nota_x, NOTA_W, T["grade"], 11)
-
-    # RESPUESTAS
-    rx0, rx1 = mx + MOD_W + 1, nota_x - 1
-    c.setFillColor(black)
-    c.rect(M(rx0), M(band_bot + 1), M(rx1 - rx0), M(BAND_H - 2), stroke=0, fill=1)
-    c.setFillColor(white)
-    c.setFont("Helvetica-Bold", 9)
-    c.drawCentredString(M((rx0 + rx1) / 2), M(band_bot + BAND_H / 2 - 1.4), T["answers"])
 
     c.setStrokeColor(black)
     c.setLineWidth(0.8)
@@ -365,9 +370,10 @@ def draw_page(c, T, opts, sheet_no, layout):
         for r in range(20):
             q = col * 20 + r + 1
             cy = first - r * row
-            if (r // 5) % 2 == 1:
-                c.setFillColor(TINT)
-                c.rect(M(cx0 + 0.45), M(cy - row / 2), M(colw - 0.9), M(row), stroke=0, fill=1)
+            if r in (5, 10, 15):                      # línea fina entre bloques de 5 preguntas
+                c.setStrokeColor(GRAY)
+                c.setLineWidth(0.25)
+                c.line(M(cx0 + 1.5), M(cy + row / 2), M(cx0 + colw - 1.5), M(cy + row / 2))
             c.setFillColor(black)
             c.setFont("Helvetica-Bold", 8.5)
             c.drawRightString(M(cx0 + (8.5 if nopts == 4 else 7.8)), M(cy - 1.2), str(q))
@@ -390,34 +396,11 @@ def draw_page(c, T, opts, sheet_no, layout):
     c.setFillColor(GRAY)
     c.setFont("Helvetica", 5.5)
     c.drawString(M(122), M(8.5), T["footer"].format(v=VERSION, n=nopts))
-    if sheet_no is not None:
-        from reportlab.graphics import renderPDF
-        from reportlab.graphics.barcode.qr import QrCodeWidget
-        from reportlab.graphics.shapes import Drawing
-        qs = 15.5                         # el borde blanco del QR (2 módulos) va incluido
-        qr = QrCodeWidget(qr_text(nopts, sheet_no), barLevel="H", barBorder=2)
-        x1, y1, x2, y2 = qr.getBounds()
-        d = Drawing(M(qs), M(qs), transform=[M(qs) / (x2 - x1), 0, 0, M(qs) / (y2 - y1), 0, 0])
-        d.add(qr)
-        renderPDF.draw(d, c, M(105 - qs / 2), M(297 - 289.5))
-        # nº de hoja también en bloques gruesos: se lee aunque la foto salga movida o el QR esté tapado
-        nc = NUM_CODE
-        bits = num_code_bits(sheet_no)
-        c.setStrokeColor(GRAY)
-        c.setLineWidth(0.3)
-        for i, bit in enumerate(bits):
-            x = nc["x0"] + i * nc["pitch"]
-            c.setFillColor(black)
-            c.rect(M(x), M(297 - nc["y"] - nc["h"] / 2), M(nc["w"]), M(nc["h"]), stroke=0 if bit else 1, fill=bit)
-        c.setFillColor(GRAY)
-        c.setFont("Helvetica", 5)
-        c.drawString(M(nc["x0"]), M(297 - nc["y"] - nc["h"] / 2 - 2.6), T["code_hint"])
-    layout["qr"] = [105 - 9, 297 - 24, 18, 18]
-    layout["num_code"] = NUM_CODE
+    layout["qr"] = None
     c.showPage()
 
 
-NUM_CODE = {"x0": 23.5, "y": 281.5, "pitch": 4.3, "w": 3.4, "h": 6.0, "n": 16}
+NUM_CODE = {"x0": 0, "y": 0, "pitch": 5.6, "w": 4.4, "h": 5.0, "n": 13}   # x0 e y se calculan en la cabecera
 
 
 def crc4(bits):
@@ -429,9 +412,13 @@ def crc4(bits):
     return crc
 
 
-def num_code_bits(n):
-    """16 bloques: 1 de guarda, 10 bits del nº de hoja, 4 de comprobación (CRC-4), 1 de guarda."""
-    data = [(n >> (9 - i)) & 1 for i in range(10)]
+def num_code_bits(n, cells=13):
+    """Bloques: 1 de guarda, el nº de hoja en binario (cells - 6 bits: 7 bits, hasta 127), 4 de comprobación
+    (CRC-4) y 1 de guarda."""
+    nb = cells - 6
+    if not 1 <= n < 2 ** nb:
+        raise ValueError(f"el nº de hoja tiene que estar entre 1 y {2 ** nb - 1}")
+    data = [(n >> (nb - 1 - i)) & 1 for i in range(nb)]
     c = crc4(data)
     return [1] + data + [(c >> (3 - i)) & 1 for i in range(4)] + [1]
 

@@ -1,8 +1,8 @@
 /* Service worker: guarda la app para que funcione sin conexión. Cambia VERSION al publicar cambios. */
-const VERSION = 'omr-web-1.5.2';
+const VERSION = 'omr-web-1.6.0';
 const FILES = [
   './', 'index.html', 'app.js', 'omr.js', 'worker.js', 'manifest.webmanifest',
-  'layouts/layout_omr_v1.1_4.json', 'layouts/layout_omr_v1.1_5.json',
+  'layouts/layout_omr_v1.1_4.json', 'layouts/layout_omr_v1.1_5.json', 'layouts/layout_omr_v1.2_4.json', 'layouts/layout_omr_v1.2_5.json',
   'lib/opencv.js', 'lib/jsQR.js', 'lib/pdf.min.mjs', 'lib/pdf.worker.min.mjs', 'lib/exceljs.min.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png',
 ];
