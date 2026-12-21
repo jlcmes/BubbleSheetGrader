@@ -28,8 +28,8 @@ Hay **dos tipos de hoja** y es importante no confundirlas:
 
 | Para quién | Qué archivo | Cómo se reconoce | Cuántas |
 |---|---|---|---|
-| **Tú: la clave** | `Hoja_respuestas_80.pdf` | Recuadro de número **vacío** y **sin QR** abajo | 1 (una por modelo si hay varios) |
-| **Los alumnos** | `Hojas_numeradas_ABCD_001-030.pdf` | Cada hoja con su **número**, su **QR** y una fila de **bloques negros** abajo | una por alumno (mejor: la de **su número de lista**) + 2 o 3 de reserva |
+| **Tú: la clave** | `Hoja_respuestas_80.pdf` | Recuadros de número y de código de barras **vacíos** | 1 (una por modelo si hay varios) |
+| **Los alumnos** | `Hojas_numeradas_ABCD_001-030.pdf` | Cada hoja con su **número** y su **código de barras** (bloques negros) al lado | una por alumno (mejor: la de **su número de lista**) + 2 o 3 de reserva |
 
 En el ejemplo, para 4 alumnos imprimimos 1 hoja sin número y las hojas numeradas **1 a 6**. Si alguien se equivoca, le das otra; las que sobren no afectan a nada.
 
@@ -43,12 +43,13 @@ En la **hoja sin número**, rellena las respuestas correctas de tus 20 preguntas
 
 - Las preguntas que dejes en blanco **no cuentan**: aquí, solo cuentan las 20 primeras.
 - Con un solo modelo, **no marques nada en MODELO**.
-- Si marcas **varias respuestas** en una pregunta de la clave, por defecto el alumno tiene que marcar **exactamente esas mismas** para acertarla. Si prefieres que valga **cualquiera de ellas**, cámbialo en **Más opciones** (paso 8).
+- Si te equivocas al rellenar la clave, **tacha con una X** la burbuja equivocada y rellena la buena, igual que los alumnos.
+- Si una pregunta tiene **varias respuestas correctas**, rellénalas todas. Marcarlas todas siempre es acierto; si el alumno marca **solo parte** de ellas, tú decides en **Más opciones** (paso 8) si es fallo, acierto, la parte proporcional o ni suma ni resta.
 - Todas las preguntas valen lo mismo.
 
 ## Paso 3 · El examen
 
-Reparte las hojas numeradas. Cada alumno/a escribe su nombre, escribe hasta qué pregunta tiene que contestar si se lo dices (instrucción 3 de la hoja) y rellena sus respuestas **rellenando la burbuja entera** (si rodea la letra con un círculo o pone un ✓, no se lee bien). Para cambiar una respuesta, tacha la marcada con una **X grande** y rellena la nueva. Con lápiz, que sea **2B** y bien marcado.
+Reparte las hojas numeradas. Cada alumno/a escribe su nombre y rellena sus respuestas **rellenando la burbuja entera** (si rodea la letra con un círculo o pone un ✓, no se lee bien). Para cambiar una respuesta, tacha la marcada con una **X grande** y rellena la nueva. Con lápiz, que sea **2B** y bien marcado.
 
 > 💡 **Truco para pasar las notas en un minuto:** da a cada alumno/a la hoja con **su número de lista** (el orden de ITACA o de Aules). El programa identifica cada hoja por su **número** (el nombre escrito a mano no lo lee). Si además pegas tu lista de clase en **Más opciones** (paso 8), verás el nombre junto a cada nota y el Excel saldrá con los nombres y en el orden de tu lista. Si falta alguien, su fila sale como **No presentado** y la lista no se descuadra.
 
@@ -110,7 +111,7 @@ Debajo, en **Más opciones**, puedes cambiar:
 
 - **Nota sobre:** 10 por defecto; pon 100, 20… si evalúas sobre otra nota.
 - **Redondeo:** sin redondear, a 1 decimal, a cuartos, a medios puntos o a enteros.
-- **Si una pregunta tiene varias correctas:** que haya que marcar exactamente esas o que valga cualquiera de ellas.
+- **Preguntas con varias correctas:** qué pasa si el alumno marca solo parte de ellas: es fallo (resta), es acierto, suma la parte proporcional sin restar, o ni suma ni resta.
 - **Lista de clase:** pega los nombres, uno por línea, en el orden de los números de hoja (cópialos de ITACA o de Aules). Cada nota aparece con su nombre, y el Excel también.
 
 <p align="center"><img src="tutorial/web_10_mas_opciones.png" alt="Más opciones con la lista de clase pegada" width="380"></p>
@@ -127,7 +128,7 @@ Si una hoja aparece con **⚠ revisar** (tachaduras, marcas flojas, letras rodea
 Debajo puedes corregir también:
 
 - **Cualquier otra pregunta:** escribe su número en **Corregir otra pregunta** y pulsa **Corregir**; aparecen sus botones.
-- **El nº de hoja**, si el QR no se ha podido leer.
+- **El nº de hoja**, si el código de barras (o el QR de las hojas antiguas) no se ha podido leer.
 - **El modelo**, si el alumno no lo marcó o marcó uno equivocado.
 
 <p align="center"><img src="tutorial/web_12_corregir.png" alt="Corregir a mano preguntas, nº de hoja y modelo" width="320"></p>
@@ -156,7 +157,7 @@ Para corregir otro grupo, pulsa **Nueva**. Si cierras el navegador a medias, la 
 ## Si hay varios modelos de examen
 
 1. Rellena **una clave por modelo** (en hojas sin número) y marca en cada una su burbuja de **MODELO** (A, B, C o D).
-2. Los alumnos marcan en su hoja el **MODELO** de su examen.
+2. Diles que marquen en su hoja el **MODELO** de su examen (la instrucción 4 de la hoja dice que solo lo hagan si se lo pides).
 3. Escanea primero todas las claves y después los exámenes. Cada examen se corrige con la clave de su modelo.
 4. Si te olvidas de una clave, las hojas de ese modelo salen con el aviso *no hay clave del modelo X* (o *modelo B, pero solo hay clave del modelo A*). Escanea la clave que falta y se corrigen solas.
 
@@ -254,8 +255,9 @@ python3 corrector_omr.py --claves clave.jpg --alumnos escaneos/ --lista lista.tx
 | *modelo sin marcar* | El alumno no marcó el modelo: elígelo en la revisión de su hoja (**Modelo**). |
 | *no hay clave del modelo X* / *Hay dos claves del modelo X* | Falta la clave de ese modelo, o dos claves tienen el mismo MODELO marcado. |
 | *ver preguntas …* | Tachaduras o marcas flojas: compruébalas en la revisión. |
-| Nº de hoja vacío / *QR no leído* | Las hojas nuevas llevan el número también en la fila de bloques negros, que se lee aunque la foto salga movida o el QR esté garabateado; con las hojas antiguas (sin bloques) puede pasar si el QR está borroso o tapado. La nota sí se calcula. En el móvil, escribe el número en la revisión (**Nº de hoja**); en el ordenador, en la columna del Excel. |
+| Nº de hoja vacío / *código de barras no leído* / *QR no leído* | El código de barras (bloques negros junto al número) está tapado o garabateado; en las hojas antiguas, el QR. La nota sí se calcula. En el móvil, escribe el número en la revisión (**Nº de hoja**); en el ordenador, en la columna del Excel. |
 | *hay hojas de los modelos A y B, pero una sola clave sin modelo* | Hay exámenes de varios modelos y solo una clave sin el MODELO marcado. Escanea la clave de cada modelo con su burbuja de MODELO marcada. |
+| Se ha quedado fuera una esquina de la hoja | Normalmente la lee igual, con las marcas negras de los lados (sale el aviso *faltan marcas de esquina*: revísala). Si avisa *preguntas … fuera de la foto*, repite la foto con la hoja entera. |
 | *escaneo en blanco y negro* | Repite el escaneo **en escala de grises**: en blanco y negro se pierden las marcas flojas. |
 | *modelo B, pero solo hay clave del modelo A* | Falta la clave del modelo B: escanéala y la hoja se corrige sola. |
 | *hoja en blanco (¿no presentado?)* | La hoja no tiene ninguna respuesta. Si el alumno/a no hizo el examen, quítala. |

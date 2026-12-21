@@ -108,7 +108,7 @@ Un exemple complet amb captures, de principi a fi: **[llegir el tutorial](TUTORI
 |---|---|
 | `Hoja_respuestas_80.pdf`, `Hoja_respuestas_80_ABCDE.pdf` | Hojas sin numerar en castellano, A–D y A–E (para la clave) |
 | `Full_respostes_80_ABCD.pdf`, `Full_respostes_80_ABCDE.pdf` | Fulls sense numerar en valencià, A–D i A–E (per a la clau) |
-| `Hojas_numeradas_*_001-030.pdf`, `Fulls_numerats_*_001-030.pdf` | Packs de 30 hojas numeradas con QR |
+| `Hojas_numeradas_*_001-030.pdf`, `Fulls_numerats_*_001-030.pdf` | Packs de 30 hojas numeradas (nº y código de barras) |
 | `docs/` | Versión web (se publica con GitHub Pages) |
 | `corrector_omr.py` | Corrector de escritorio (ventana en el navegador o consola) |
 | `Instalar_Windows.bat`, `windows/` | Instalador para Windows, desinstalador e icono |
@@ -121,7 +121,7 @@ Un exemple complet amb captures, de principi a fi: **[llegir el tutorial](TUTORI
 
 ### Cómo lee las hojas
 
-Marcas ArUco en las esquinas para enderezar fotos torcidas o impresas con «ajustar a página», QR con el número de hoja, detección automática de 4 o 5 opciones, modelos A–D, NIA y código de examen, y respuestas tachadas con una X grande. La versión web y la de escritorio usan el mismo método (OpenCV) y dan los mismos resultados.
+Marcas ArUco en las esquinas para enderezar fotos torcidas o impresas con «ajustar a página», código de barras con el número de hoja (QR en las hojas antiguas), marcas laterales para hojas con alguna esquina fuera de la foto, detección automática de 4 o 5 opciones, modelos A–D, NIA y código de examen, y respuestas tachadas con una X grande. La versión web y la de escritorio usan el mismo método (OpenCV) y dan los mismos resultados.
 
 ### Corrector de escritorio desde la terminal
 
@@ -144,6 +144,7 @@ python3 numbered.py 30 1 va 5          # 30 fulls numerats (valencià, A–E)
 
 ### Historial de versiones
 
+**v1.6**: hoja v1.2: código de barras del nº de hoja en la cabecera (sin QR), sin fondos grises, instrucciones nuevas (MODELO solo si lo pide el profesor/a, tachar con X); el programa lee las hojas nuevas y las antiguas. Lee fotos con esquinas fuera de la imagen (usa las marcas de los lados) y X dibujadas a mano; avisa de preguntas fuera de la foto. Varias correctas: si el alumno marca solo parte, se elige fallo, acierto, parte proporcional o ni suma ni resta. En la clave también se puede tachar con X.
 **v1.5**: revisión a fondo (visión artificial, profesorado y usabilidad). Lee lápiz 2B y tinta azul clara, hojas con una esquina tapada, papel curvado y fotos movidas; avisa de letras rodeadas, hojas en blanco, NIA incompleto y modelo sin clave; filas «No presentado» en el Excel; corrección a mano de preguntas dudosas en la web; muchos arreglos del corrector de escritorio y del instalador; instrucciones de la hoja más claras (hasta qué pregunta contestar, NIA opcional, no rodear) y nº de hoja también en bloques negros gruesos bajo el QR (se lee aunque la foto salga movida o el QR esté garabateado; las hojas antiguas se siguen leyendo igual). Más opciones de nota (nota sobre, redondeo, varias correctas «vale cualquiera») y lista de clase con los nombres en el Excel; en el móvil se puede corregir cualquier pregunta, el modelo y el nº de hoja, anular preguntas y las imágenes se guardan al recargar. Instalador para LliureX/Linux con acceso directo en el menú y el Escritorio (`corregir.sh` se prepara solo en LliureX/Ubuntu 24.04).
 **v1.4**: versión web para el móvil (`docs/`), con escáner continuo, fotos y PDF, Excel, instalable y sin conexión. Corregido el campo de penalización «Otro…». Tutoriales en castellano y valenciano.
 **v1.2**: instalador para Windows con acceso directo y desinstalador; el corrector se cierra solo al cerrar la pestaña.

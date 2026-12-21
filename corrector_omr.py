@@ -1301,7 +1301,7 @@ async function up(files,role){await ready;if(dead)return;const errs=[];let i=0;
 function mode(j){junto=j;$('#m1').classList.toggle('on',!j);$('#m2').classList.toggle('on',j);$('#sk').hidden=j;
  $('#h2s').textContent=j?'1. Escaneo con la clave y los exámenes':'2. Exámenes de los alumnos';
  $('#h2c').textContent=j?'2. Corregir':'3. Corregir';
- $('#hs').textContent=j?'Arrastra todo junto. La clave tiene que ser una hoja SIN número (sin QR) y puede ir en cualquier página; si hay varios modelos, una clave por modelo con su MODELO marcado. Los exámenes, en hojas numeradas.':'Fotos o PDF escaneados (un PDF puede tener muchas páginas). Puedes arrastrar varios a la vez o una carpeta entera.';
+ $('#hs').textContent=j?'Arrastra todo junto. La clave tiene que ser una hoja SIN número (sin código de barras) y puede ir en cualquier página; si hay varios modelos, una clave por modelo con su MODELO marcado. Los exámenes, en hojas numeradas.':'Fotos o PDF escaneados (un PDF puede tener muchas páginas). Puedes arrastrar varios a la vez o una carpeta entera.';
  $('#ds').textContent=j?'Arrastra aquí el escaneo completo (clave + exámenes) o haz clic para elegirlo':'Arrastra aquí los exámenes (archivos o carpeta) o haz clic para elegirlos';draw()}
 $('#m1').onclick=()=>mode(false);$('#m2').onclick=()=>mode(true);
 function pen(){const v=document.querySelector('input[name=p]:checked').value;return v=='otro'?$('#pother').value.trim():v}

@@ -30,8 +30,8 @@ Hi ha **dos tipus de full** i és important no confondre'ls:
 
 | Per a qui | Quin arxiu | Com es reconeix | Quants |
 |---|---|---|---|
-| **Tu: la clau** | `Full_respostes_80_ABCD.pdf` | Requadre de número **buit** i **sense QR** baix | 1 (un per model si n'hi ha diversos) |
-| **L'alumnat** | `Fulls_numerats_ABCD_001-030.pdf` | Cada full amb el seu **número**, el seu **QR** i una fila de **blocs negres** baix | un per alumne (millor: el del **seu número de llista**) + 2 o 3 de reserva |
+| **Tu: la clau** | `Full_respostes_80_ABCD.pdf` | Requadres de número i de codi de barres **buits** | 1 (un per model si n'hi ha diversos) |
+| **L'alumnat** | `Fulls_numerats_ABCD_001-030.pdf` | Cada full amb el seu **número** i el seu **codi de barres** (blocs negres) al costat | un per alumne (millor: el del **seu número de llista**) + 2 o 3 de reserva |
 
 En l'exemple, per a 4 alumnes imprimim 1 full sense número i els fulls numerats **de l'1 al 6**. Si algú s'equivoca, li dones un altre; els que sobren no afecten res.
 
@@ -45,12 +45,13 @@ En el **full sense número**, emplena les respostes correctes de les 20 pregunte
 
 - Les preguntes que deixes en blanc **no compten**: ací, només compten les 20 primeres.
 - Amb un sol model, **no marques res a MODEL**.
-- Si marques **diverses respostes** en una pregunta de la clau, per defecte l'alumne ha de marcar **exactament les mateixes** per a encertar-la. Si prefereixes que valga **qualsevol d'elles**, canvia-ho en **Más opciones** (pas 8).
+- Si t'equivoques en emplenar la clau, **ratlla amb una X** la bombolla equivocada i emplena la bona, igual que l'alumnat.
+- Si una pregunta té **diverses respostes correctes**, emplena-les totes. Marcar-les totes sempre és encert; si l'alumne en marca **només una part**, tu decideixes en **Más opciones** (pas 8) si és errada, encert, la part proporcional o ni suma ni resta.
 - Totes les preguntes valen el mateix.
 
 ## Pas 3 · L'examen
 
-Reparteix els fulls numerats. Cada alumne escriu el seu nom, apunta fins a quina pregunta ha de respondre si li ho dius (instrucció 3 del full) i respon **emplenant la bombolla sencera** (si encercla la lletra o posa un ✓, no es llig bé). Per a canviar una resposta, ha de ratllar la marcada amb una **X gran** i emplenar la nova. Amb llapis, que siga **2B** i ben marcat.
+Reparteix els fulls numerats. Cada alumne escriu el seu nom i respon **emplenant la bombolla sencera** (si encercla la lletra o posa un ✓, no es llig bé). Per a canviar una resposta, ha de ratllar la marcada amb una **X gran** i emplenar la nova. Amb llapis, que siga **2B** i ben marcat.
 
 > 💡 **Truc per a passar les notes en un minut:** dona a cada alumne el full amb **el seu número de llista** (l'ordre d'ITACA o d'Aules). El programa identifica cada full pel seu **número** (el nom escrit a mà no el llig). Si a més pegues la teua llista de classe en **Más opciones** (pas 8), veuràs el nom al costat de cada nota i l'Excel eixirà amb els noms i en l'ordre de la teua llista. Si falta algú, la seua fila ix com a **No presentado** i la llista no es descuadra.
 
@@ -112,7 +113,7 @@ Davall, en **Más opciones**, pots canviar:
 
 - **Nota sobre:** 10 per defecte; posa 100, 20… si avalues sobre una altra nota.
 - **Redondeo:** sense arredonir, a 1 decimal, a quarts, a mitjos punts o a enters.
-- **Si una pregunta té diverses correctes:** que calga marcar exactament eixes o que valga qualsevol d'elles.
+- **Preguntes amb diverses correctes:** què passa si l'alumne en marca només una part: és errada (resta), és encert, suma la part proporcional sense restar, o ni suma ni resta.
 - **Lista de clase:** pega els noms, un per línia, en l'ordre dels números de full (copia'ls d'ITACA o d'Aules). Cada nota apareix amb el seu nom, i l'Excel també.
 
 <p align="center"><img src="tutorial/web_10_mas_opciones.png" alt="Más opciones amb la llista de classe pegada" width="380"></p>
@@ -129,7 +130,7 @@ Si un full apareix amb **⚠ revisar** (ratllades, marques fluixes, lletres ence
 Davall també pots corregir:
 
 - **Qualsevol altra pregunta:** escriu el seu número en **Corregir otra pregunta** i prem **Corregir**; apareixen els seus botons.
-- **El número de full**, si no s'ha pogut llegir el QR.
+- **El número de full**, si no s'ha pogut llegir el codi de barres (o el QR dels fulls antics).
 - **El model**, si l'alumne no el va marcar o en va marcar un d'equivocat.
 
 <p align="center"><img src="tutorial/web_12_corregir.png" alt="Corregir a mà preguntes, número de full i model" width="320"></p>
@@ -158,7 +159,7 @@ Per a corregir un altre grup, prem **Nueva**. Si tanques el navegador a mitjan c
 ## Si hi ha diversos models d'examen
 
 1. Emplena **una clau per model** (en fulls sense número) i marca en cadascuna la seua bombolla de **MODEL** (A, B, C o D).
-2. L'alumnat marca en el seu full el **MODEL** del seu examen.
+2. Digues a l'alumnat que marque en el seu full el **MODEL** del seu examen (la instrucció 4 del full diu que només ho facen si els ho demanes).
 3. Escaneja primer totes les claus i després els exàmens. Cada examen es corregeix amb la clau del seu model.
 4. Si t'oblides d'una clau, els fulls d'eixe model ixen amb l'avís *no hay clave del modelo X* (o *modelo B, pero solo hay clave del modelo A*). Escaneja la clau que falta i es corregeixen sols.
 
@@ -256,8 +257,9 @@ python3 corrector_omr.py --claves clau.jpg --alumnos escanejos/ --lista llista.t
 | *modelo sin marcar* | L'alumne no ha marcat el model: tria'l en la revisió del seu full (**Modelo**). |
 | *no hay clave del modelo X* / *Hay dos claves del modelo X* | Falta la clau d'eixe model, o dues claus tenen el mateix MODEL marcat. |
 | *ver preguntas …* | Ratllades o marques fluixes: comprova-les en la revisió. |
-| Número de full buit / *QR no leído* | Els fulls nous porten el número també en la fila de blocs negres, que es llig encara que la foto isca moguda o el QR estiga ratllat; amb els fulls antics (sense blocs) pot passar si el QR està borrós o tapat. La nota sí que es calcula. Al mòbil, escriu el número en la revisió (**Nº de hoja**); a l'ordinador, en la columna de l'Excel. |
+| Número de full buit / *código de barras no leído* / *QR no leído* | El codi de barres (blocs negres al costat del número) està tapat o ratllat; en els fulls antics, el QR. La nota sí que es calcula. Al mòbil, escriu el número en la revisió (**Nº de hoja**); a l'ordinador, en la columna de l'Excel. |
 | *hay hojas de los modelos A y B, pero una sola clave sin modelo* | Hi ha exàmens de diversos models i només una clau sense el MODEL marcat. Escaneja la clau de cada model amb la bombolla de MODEL marcada. |
+| S'ha quedat fora una cantonada del full | Normalment el llig igual, amb les marques negres dels costats (ix l'avís *faltan marcas de esquina*: revisa'l). Si avisa *preguntas … fuera de la foto*, repetix la foto amb el full sencer. |
 | *escaneo en blanco y negro* | Repetix l'escaneig **en escala de grisos**: en blanc i negre es perden les marques fluixes. |
 | *modelo B, pero solo hay clave del modelo A* | Falta la clau del model B: escaneja-la i el full es corregeix sol. |
 | *hoja en blanco (¿no presentado?)* | El full no té cap resposta. Si l'alumne no va fer l'examen, lleva'l. |

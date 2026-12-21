@@ -451,7 +451,7 @@ $('#revEdit').addEventListener('change', e => {
     const dup = v && S.sheets.find(x => x !== s && x.role === 'alumno' && x.res.hoja === n);
     if (dup && !confirm(`Ya hay otra hoja con el nº ${n}. ¿Ponerlo igualmente?`)) { e.target.value = s.res.hoja != null ? s.res.hoja : ''; return; }
     s.res.hoja = v ? n : null; s.res.hojaManual = true;
-    s.res.avisos = (s.res.avisos || []).filter(a => !/QR no leído|hoja sin número con NIA/.test(a));
+    s.res.avisos = (s.res.avisos || []).filter(a => !/QR no leído|código de barras no leído|hoja sin número con NIA/.test(a));
   } else return;
   save(); render();
   const y = $('#dlgRev').querySelector('.dlg-b').scrollTop;
