@@ -64,7 +64,7 @@ fi
 "$PY" -c "$CHECK" 2>>"$LOG" || error "No se han podido instalar los componentes del corrector.
 ¿Hay conexión a internet? Vuelve a abrir corregir.sh para reintentarlo.
 Si sigue fallando, usa la versión del móvil (no necesita instalar nada):
-https://jlcmes.github.io/HojasTestBurbujas/
+https://jlcmes.github.io/BubbleSheetGrader/
 Detalle del error: $LOG"
 
 [ $PREP -eq 1 ] && exit 0

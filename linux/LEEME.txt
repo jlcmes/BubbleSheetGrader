@@ -20,4 +20,4 @@ GUÍA COMPLETA: Tutorial_corrector_OMR.pdf (castellano)
                Tutorial_corrector_OMR_va.pdf (valencià)
 
 VERSIÓN DEL MÓVIL (sin instalar nada):
-  https://jlcmes.github.io/HojasTestBurbujas/
+  https://jlcmes.github.io/BubbleSheetGrader/

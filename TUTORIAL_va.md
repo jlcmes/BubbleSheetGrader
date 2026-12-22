@@ -12,7 +12,7 @@ En cap cas s'envia res a internet ni a cap IA: tot es processa al mòbil o a l'o
 > La interfície de l'aplicació està en castellà; per això les captures i el nom dels botons apareixen en castellà.
 
 <p align="center"><img src="tutorial/qr_versio_web_va.png" alt="QR de la versió web" width="220"><br>
-<b>Versió web:</b> <a href="https://jlcmes.github.io/HojasTestBurbujas/">jlcmes.github.io/HojasTestBurbujas</a></p>
+<b>Versió web:</b> <a href="https://jlcmes.github.io/BubbleSheetGrader/">jlcmes.github.io/BubbleSheetGrader</a></p>
 
 ---
 
@@ -35,7 +35,7 @@ Hi ha **dos tipus de full** i és important no confondre'ls:
 
 En l'exemple, per a 4 alumnes imprimim 1 full sense número i els fulls numerats **de l'1 al 6**. Si algú s'equivoca, li dones un altre; els que sobren no afecten res.
 
-> Els fulls són al repositori, en la carpeta [util/valencia](util/valencia), i a la secció [Releases](https://github.com/jlcmes/HojasTestBurbujas/releases). N'hi ha en valencià, en [castellà](util/castellano) i en [anglés](util/english), amb 4 (A–D) o 5 (A–E) opcions. La clau i els fulls de l'alumnat han de tindre **el mateix nombre d'opcions**; l'idioma tant se val.
+> Els fulls són al repositori, en la carpeta [util/valencia](util/valencia), i a la secció [Releases](https://github.com/jlcmes/BubbleSheetGrader/releases). N'hi ha en valencià, en [castellà](util/castellano) i en [anglés](util/english), amb 4 (A–D) o 5 (A–E) opcions. La clau i els fulls de l'alumnat han de tindre **el mateix nombre d'opcions**; l'idioma tant se val.
 
 ## Pas 2 · Emplena la clau
 
@@ -63,7 +63,7 @@ El **NIA** i el **codi d'examen** són **opcionals**: si no els uses, digues que
 
 ## Pas 4 · Obri la versió web al mòbil
 
-Escaneja el QR o obri **[jlcmes.github.io/HojasTestBurbujas](https://jlcmes.github.io/HojasTestBurbujas/)**. No cal instal·lar res. La primera vegada tarda uns segons a preparar el lector (descarrega uns 16 MB); quan desapareix l'avís groc, ja està llesta.
+Escaneja el QR o obri **[jlcmes.github.io/BubbleSheetGrader](https://jlcmes.github.io/BubbleSheetGrader/)**. No cal instal·lar res. La primera vegada tarda uns segons a preparar el lector (descarrega uns 16 MB); quan desapareix l'avís groc, ja està llesta.
 
 <p align="center"><img src="tutorial/web_01_inicio.png" alt="Pantalla inicial de la versió web" width="320"></p>
 
@@ -173,7 +173,7 @@ Per a corregir un altre grup, prem **Nueva**. Si tanques el navegador a mitjan c
 
 No cal saber d'informàtica ni ser administrador de l'equip.
 
-1. Descarrega **`CorrectorHojaBurbujas_Windows.zip`** des de [Releases](https://github.com/jlcmes/HojasTestBurbujas/releases).
+1. Descarrega **`CorrectorHojaBurbujas_Windows.zip`** des de [Releases](https://github.com/jlcmes/BubbleSheetGrader/releases).
 2. Clic dret sobre el ZIP → **Extrau-ho tot…** → **Extrau**. És important descomprimir-lo: si l'obris sense extraure'l, no funciona.
 3. En la carpeta extreta, fes doble clic en **`Instalar_Windows.bat`**.
    - Si apareix «Windows ha protegit l'equip» (*Windows protegió su PC*), prem **Més informació** i després **Executa igualment**.
@@ -191,7 +191,7 @@ En acabar tindràs a l'Escriptori i al menú Inici l'accés directe **Corrector 
 
 ## Instal·lar a LliureX o Linux
 
-1. Descarrega **[`CorrectorHojaBurbujas_Linux.zip`](https://github.com/jlcmes/HojasTestBurbujas/releases/latest/download/CorrectorHojaBurbujas_Linux.zip)** i descomprimeix-lo (clic dret → **Extrau ací**).
+1. Descarrega **[`CorrectorHojaBurbujas_Linux.zip`](https://github.com/jlcmes/BubbleSheetGrader/releases/latest/download/CorrectorHojaBurbujas_Linux.zip)** i descomprimeix-lo (clic dret → **Extrau ací**).
 2. Entra en la carpeta i obri **`Instalar_Linux.sh`**: doble clic i, si pregunta, **Executar**. Si s'obri com a text, obri un terminal en la carpeta i escriu `sh Instalar_Linux.sh`.
 3. Espera que acabe: la primera vegada prepara els seus components, tarda uns minuts i necessita internet. **No demana contrasenya d'administrador** ni toca el Python del sistema, així que funciona a LliureX 23 i Ubuntu 24.04, on `pip install` està blocat.
 4. Obri el corrector des del menú d'aplicacions (**Educació → Corrector Hoja de Burbujas**) o amb la icona de l'**Escriptori**. Si la icona demana confirmació la primera vegada, tria **Confiar i executar**.

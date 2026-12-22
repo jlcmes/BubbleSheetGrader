@@ -392,8 +392,8 @@ const TEXTOS = {
       "<label>Grade out of<input id=\"osobre\" value=\"10\" inputmode=\"decimal\"></label> <label>Rounding<select id=\"opaso\"><option value=\"0.01\">No rounding</option><option value=\"0.1\">To 1 decimal</option><option value=\"0.25\">To quarters (0.25)</option><option value=\"0.5\">To half points (0.5)</option><option value=\"1\">To whole numbers</option></select></label> <label class=\"full\">Questions with several correct answers: if the student marks only some of them<select id=\"ovarias\"><option value=\"exactas\">Counts as wrong (penalized)</option><option value=\"cualquiera\">Counts as right</option><option value=\"proporcional\">Partial credit, no penalty</option><option value=\"neutra\">Neither adds nor subtracts</option></select></label> <label class=\"full\">Class list (optional)<span class=\"hint\" style=\"margin:0\">Paste the names, one per line, in sheet-number order (copied from Moodle, for example). They will appear next to each grade and in the Excel file.</span> <textarea id=\"olista\" rows=\"5\" placeholder=\"GARCÍA LÓPEZ, Ana&#10;MARTÍNEZ PÉREZ, Luis&#10;…\"></textarea></label>",
     "4. Resultados<span id=\"resCount\"></span>":
       "4. Results<span id=\"resCount\"></span>",
-    "Corrector Hoja de Burbujas · <a href=\"https://github.com/jlcmes/HojasTestBurbujas\" target=\"_blank\" rel=\"noopener\">hojas y tutorial</a><br>Las fotos no salen de tu dispositivo.":
-      "Bubble Sheet Grader · <a href=\"https://github.com/jlcmes/HojasTestBurbujas\" target=\"_blank\" rel=\"noopener\">sheets and instructions</a><br>Photos never leave your device.",
+    "Corrector Hoja de Burbujas · <a href=\"https://github.com/jlcmes/BubbleSheetGrader\" target=\"_blank\" rel=\"noopener\">hojas y tutorial</a><br>Las fotos no salen de tu dispositivo.":
+      "Bubble Sheet Grader · <a href=\"https://github.com/jlcmes/BubbleSheetGrader\" target=\"_blank\" rel=\"noopener\">sheets and instructions</a><br>Photos never leave your device.",
     "Compartir":
       "Share",
     "Nueva":
@@ -819,8 +819,8 @@ const TEXTOS = {
       "<label>Nota sobre<input id=\"osobre\" value=\"10\" inputmode=\"decimal\"></label> <label>Arredoniment<select id=\"opaso\"><option value=\"0.01\">Sense arredonir</option><option value=\"0.1\">A 1 decimal</option><option value=\"0.25\">A quarts (0,25)</option><option value=\"0.5\">A mitjos punts (0,5)</option><option value=\"1\">A enters</option></select></label> <label class=\"full\">Preguntes amb diverses correctes: si l'alumne només en marca part<select id=\"ovarias\"><option value=\"exactas\">És error (resta)</option><option value=\"cualquiera\">És encert</option><option value=\"proporcional\">Suma la part proporcional, sense restar</option><option value=\"neutra\">Ni suma ni resta</option></select></label> <label class=\"full\">Llista de classe (opcional)<span class=\"hint\" style=\"margin:0\">Apega els noms, un per línia, en l'ordre dels números de full (copiats d'ITACA o Aules). Eixiran al costat de cada nota i en l'Excel.</span> <textarea id=\"olista\" rows=\"5\" placeholder=\"GARCÍA LÓPEZ, Ana&#10;MARTÍNEZ PÉREZ, Luis&#10;…\"></textarea></label>",
     "4. Resultados<span id=\"resCount\"></span>":
       "4. Resultats<span id=\"resCount\"></span>",
-    "Corrector Hoja de Burbujas · <a href=\"https://github.com/jlcmes/HojasTestBurbujas\" target=\"_blank\" rel=\"noopener\">hojas y tutorial</a><br>Las fotos no salen de tu dispositivo.":
-      "Corrector Hoja de Burbujas · <a href=\"https://github.com/jlcmes/HojasTestBurbujas\" target=\"_blank\" rel=\"noopener\">fulls i tutorial</a><br>Les fotos no ixen del teu dispositiu.",
+    "Corrector Hoja de Burbujas · <a href=\"https://github.com/jlcmes/BubbleSheetGrader\" target=\"_blank\" rel=\"noopener\">hojas y tutorial</a><br>Las fotos no salen de tu dispositivo.":
+      "Corrector Hoja de Burbujas · <a href=\"https://github.com/jlcmes/BubbleSheetGrader\" target=\"_blank\" rel=\"noopener\">fulls i tutorial</a><br>Les fotos no ixen del teu dispositiu.",
     "Compartir":
       "Compartir",
     "Nueva":

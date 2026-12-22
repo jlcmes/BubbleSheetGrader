@@ -22,4 +22,4 @@ GUIA COMPLETA: Tutorial_corrector_OMR.pdf (castellano)
 DESINSTALAR: menu Inicio > "Desinstalar Corrector Hoja de Burbujas".
 
 VERSION PARA EL MOVIL (sin instalar nada):
-  https://jlcmes.github.io/HojasTestBurbujas/
+  https://jlcmes.github.io/BubbleSheetGrader/

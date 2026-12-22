@@ -10,7 +10,7 @@ Guía para el profesorado, en dos partes:
 En ningún caso se envía nada a internet ni a ninguna IA: todo se procesa en tu móvil o en tu ordenador.
 
 <p align="center"><img src="tutorial/qr_version_web.png" alt="QR de la versión web" width="220"><br>
-<b>Versión web:</b> <a href="https://jlcmes.github.io/HojasTestBurbujas/">jlcmes.github.io/HojasTestBurbujas</a></p>
+<b>Versión web:</b> <a href="https://jlcmes.github.io/BubbleSheetGrader/">jlcmes.github.io/BubbleSheetGrader</a></p>
 
 ---
 
@@ -33,7 +33,7 @@ Hay **dos tipos de hoja** y es importante no confundirlas:
 
 En el ejemplo, para 4 alumnos imprimimos 1 hoja sin número y las hojas numeradas **1 a 6**. Si alguien se equivoca, le das otra; las que sobren no afectan a nada.
 
-> Las hojas están en el repositorio, en la carpeta [util/castellano](util/castellano), y en la sección [Releases](https://github.com/jlcmes/HojasTestBurbujas/releases). Hay versiones en castellano, en [valenciano](util/valencia) y en [inglés](util/english), con 4 (A–D) o 5 (A–E) opciones. La clave y las de los alumnos tienen que tener **el mismo número de opciones**; el idioma da igual.
+> Las hojas están en el repositorio, en la carpeta [util/castellano](util/castellano), y en la sección [Releases](https://github.com/jlcmes/BubbleSheetGrader/releases). Hay versiones en castellano, en [valenciano](util/valencia) y en [inglés](util/english), con 4 (A–D) o 5 (A–E) opciones. La clave y las de los alumnos tienen que tener **el mismo número de opciones**; el idioma da igual.
 
 ## Paso 2 · Rellena la clave
 
@@ -61,7 +61,7 @@ El **NIA** y el **código de examen** son **opcionales**: si no los usas, di que
 
 ## Paso 4 · Abre la versión web en el móvil
 
-Escanea el QR o abre **[jlcmes.github.io/HojasTestBurbujas](https://jlcmes.github.io/HojasTestBurbujas/)**. No hay que instalar nada. La primera vez tarda unos segundos en preparar el lector (descarga unos 16 MB); cuando desaparece el aviso amarillo, ya está lista.
+Escanea el QR o abre **[jlcmes.github.io/BubbleSheetGrader](https://jlcmes.github.io/BubbleSheetGrader/)**. No hay que instalar nada. La primera vez tarda unos segundos en preparar el lector (descarga unos 16 MB); cuando desaparece el aviso amarillo, ya está lista.
 
 <p align="center"><img src="tutorial/web_01_inicio.png" alt="Pantalla inicial de la versión web" width="320"></p>
 
@@ -171,7 +171,7 @@ Para corregir otro grupo, pulsa **Nueva**. Si cierras el navegador a medias, la 
 
 No hace falta saber de informática ni ser administrador del equipo.
 
-1. Descarga **`CorrectorHojaBurbujas_Windows.zip`** desde [Releases](https://github.com/jlcmes/HojasTestBurbujas/releases).
+1. Descarga **`CorrectorHojaBurbujas_Windows.zip`** desde [Releases](https://github.com/jlcmes/BubbleSheetGrader/releases).
 2. Clic derecho sobre el ZIP → **Extraer todo…** → **Extraer**. Es importante descomprimirlo: si lo abres sin extraer, no funciona.
 3. En la carpeta extraída, doble clic en **`Instalar_Windows.bat`**.
    - Si aparece *«Windows protegió su PC»*, pulsa **Más información** y luego **Ejecutar de todas formas**.
@@ -189,7 +189,7 @@ Al terminar tendrás en el Escritorio y en el menú Inicio el acceso directo **C
 
 ## Instalar en LliureX o Linux
 
-1. Descarga **[`CorrectorHojaBurbujas_Linux.zip`](https://github.com/jlcmes/HojasTestBurbujas/releases/latest/download/CorrectorHojaBurbujas_Linux.zip)** y descomprímelo (clic derecho → **Extraer aquí**).
+1. Descarga **[`CorrectorHojaBurbujas_Linux.zip`](https://github.com/jlcmes/BubbleSheetGrader/releases/latest/download/CorrectorHojaBurbujas_Linux.zip)** y descomprímelo (clic derecho → **Extraer aquí**).
 2. Entra en la carpeta y abre **`Instalar_Linux.sh`**: doble clic y, si pregunta, **Ejecutar**. Si se abre como texto, abre una terminal en la carpeta y escribe `sh Instalar_Linux.sh`.
 3. Espera a que termine: la primera vez prepara sus componentes, tarda unos minutos y necesita internet. **No pide contraseña de administrador** ni toca el Python del sistema, así que funciona en LliureX 23 y Ubuntu 24.04, donde `pip install` está bloqueado.
 4. Abre el corrector desde el menú de aplicaciones (**Educación → Corrector Hoja de Burbujas**) o con el icono del **Escritorio**. Si el icono pide confirmación la primera vez, elige **Confiar y ejecutar**.

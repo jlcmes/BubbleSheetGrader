@@ -56,7 +56,7 @@ fi
 "$PY" -c "$CHECK" 2>>"$LOG" || error "The grader components could not be installed.
 Is there an internet connection? Open grade.sh again to retry.
 If it still fails, use the phone version (nothing to install):
-https://jlcmes.github.io/HojasTestBurbujas/
+https://jlcmes.github.io/BubbleSheetGrader/
 Error details: $LOG"
 
 [ $PREP -eq 1 ] && exit 0

@@ -45,7 +45,7 @@ fi
 [ "$rc" = "0" ] || fallo "No se han podido preparar los componentes del corrector.
 ¿Hay conexión a internet? Vuelve a abrir Instalar_Linux.sh para reintentarlo.
 Detalle: $DATA/instalacion.log
-Mientras tanto puedes usar la versión del móvil: https://jlcmes.github.io/HojasTestBurbujas/"
+Mientras tanto puedes usar la versión del móvil: https://jlcmes.github.io/BubbleSheetGrader/"
 
 DESK="$APPS/corrector-hoja-burbujas.desktop"
 cat > "$DESK" <<EOF
