@@ -1,9 +1,49 @@
-# Corrector Hoja de Burbujas
+# Bubble Sheet Grader · Corrector Hoja de Burbujas
 
-**[Castellano](#castellano) · [Valencià](#valencià)**
+**[English](#english) · [Castellano](#castellano) · [Valencià](#valencià)**
 
-<p align="center"><a href="https://jlcmes.github.io/HojasTestBurbujas/"><img src="tutorial/qr_version_web.png" alt="QR de la versión web" width="210"></a><br>
+<p align="center"><a href="https://jlcmes.github.io/HojasTestBurbujas/"><img src="tutorial/qr_version_web.png" alt="QR code for the web version" width="210"></a><br>
 <b><a href="https://jlcmes.github.io/HojasTestBurbujas/">jlcmes.github.io/HojasTestBurbujas</a></b></p>
+
+---
+
+## English
+
+### What is it?
+
+**Answer sheets** for multiple-choice tests on paper, and an **automatic grader**: give the test on paper, hold the sheets in front of your phone's camera, and get the grades in an **Excel** file.
+
+- **Free**, with no sign-up.
+- **Nothing to install:** it works in your phone's browser.
+- **Private:** the photos never leave your phone; nothing is sent over the internet or to any AI.
+- Up to **80 questions**, **4 or 5 options** and up to **4 versions** of the test (A, B, C, D).
+- In **English, Spanish and Valencian**: the page opens in your browser's main language, and you can change it at the bottom.
+
+### How to use it
+
+1. **Print the sheets** (A4; printing with "fit to page" is fine)
+   - For **the answer key** (your correct answers): the sheet **without a number** → [Answer_sheet_80_ABCD.pdf](Answer_sheet_80_ABCD.pdf)
+   - For **the students**: the **numbered** sheets → [Numbered_sheets_ABCD_001-030.pdf](Numbered_sheets_ABCD_001-030.pdf) (one per student: ideally the one with **their number on your class list**, so the Excel file comes out in the same order as your list)
+   - 5 options? Use [Answer_sheet_80_ABCDE.pdf](Answer_sheet_80_ABCDE.pdf) and [Numbered_sheets_ABCDE_001-030.pdf](Numbered_sheets_ABCDE_001-030.pdf).
+2. **Fill in the answer key** with the correct answers and **give the test** to your students.
+3. **Open the grader on your phone:** scan the QR code above. Tap **Continuous scanner**, point the camera at the answer key, and then place the tests one after another: each sheet is read automatically and you see its grade.
+4. **Download the Excel file** with all the grades. If you paste your class list in "More options", it will include the names.
+
+The illustrated tutorial is available in [Spanish](TUTORIAL.md) and [Valencian](TUTORIAL_va.md) for now.
+
+### Would you rather grade on a computer?
+
+You can open the same page on a computer and use **Photos or PDF** to upload the tests scanned with a photocopier. There is also a [desktop program](TUTORIAL.md#parte-2--uso-avanzado-en-el-ordenador) for Windows, Linux and Mac, in Spanish only for now.
+
+### Frequently asked questions
+
+- **Does it cost anything?** No. It is free and you do not need an account.
+- **Which phone do I need?** Any Android phone or iPhone with an up-to-date browser (Chrome or Safari).
+- **Do I need the internet?** Only to open the page the first time. If you add it to your home screen, it works offline.
+- **Are the photos stored anywhere?** Only on your own phone, so that you can check the sheets. "New" deletes them.
+- **How does it know which sheet is the answer key?** It is the only one **without a number**. Students always use the numbered ones.
+- **A student has made a mess of their sheet.** Give them another numbered sheet; the leftover ones do not affect anything.
+- **Can I correct something by hand or cancel a question?** Yes: tap the sheet (or the answer key) in the list and change the answer, the version or the sheet number. The grade is recalculated automatically.
 
 ---
 
@@ -16,6 +56,7 @@ Unas **hojas de respuestas** para exámenes tipo test en papel y un **corrector 
 - **Gratis** y sin registrarse.
 - **Sin instalar nada:** funciona en el navegador del móvil.
 - **Privado:** las fotos no salen de tu móvil; no se envía nada a internet ni a ninguna IA.
+- En **castellano, valenciano e inglés**: la página se abre en el idioma principal de tu navegador y se puede cambiar abajo del todo.
 - Hasta **80 preguntas**, **4 o 5 opciones** y hasta **4 modelos** de examen (A, B, C, D).
 
 ### Cómo se usa
@@ -61,6 +102,7 @@ Uns **fulls de respostes** per a exàmens tipus test en paper i un **corrector a
 - **Gratuït** i sense registrar-se.
 - **Sense instal·lar res:** funciona en el navegador del mòbil.
 - **Privat:** les fotos no ixen del teu mòbil; no s'envia res a internet ni a cap IA.
+- En **valencià, castellà i anglés**: la pàgina s'obri en l'idioma principal del teu navegador i es pot canviar baix de tot.
 - Fins a **80 preguntes**, **4 o 5 opcions** i fins a **4 models** d'examen (A, B, C, D).
 
 ### Com s'usa
@@ -70,10 +112,10 @@ Uns **fulls de respostes** per a exàmens tipus test en paper i un **corrector a
    - Per a **l'alumnat**: els fulls **numerats** → [Fulls_numerats_ABCD_001-030.pdf](Fulls_numerats_ABCD_001-030.pdf) (un per alumne: millor el del **seu número de llista**, així l'Excel ix en l'ordre de la teua llista)
    - Vols 5 opcions o en castellà? Descarrega [tots els fulls](https://github.com/jlcmes/HojasTestBurbujas/releases/latest/download/Hojas_respuestas_PDF.zip).
 2. **Emplena la clau** amb les respostes correctes i **fes l'examen** amb l'alumnat.
-3. **Obri el corrector al mòbil:** escaneja el QR de dalt. Prem **Escáner continuo**, enfoca la clau i després ves passant els exàmens: cada full es llig tot sol i en veus la nota.
-4. **Descarrega l'Excel** amb totes les notes. Si pegues la llista de classe en «Más opciones», ix amb els noms.
+3. **Obri el corrector al mòbil:** escaneja el QR de dalt. Prem **Escàner continu**, enfoca la clau i després ves passant els exàmens: cada full es llig tot sol i en veus la nota.
+4. **Descarrega l'Excel** amb totes les notes. Si pegues la llista de classe en «Més opcions», ix amb els noms.
 
-> La interfície de l'aplicació està en castellà.
+> La pàgina està en valencià. El programa d'escriptori, de moment, està en castellà.
 
 ### Tutorial pas a pas
 
@@ -100,7 +142,7 @@ Un exemple complet amb captures, de principi a fi: **[llegir el tutorial](TUTORI
 ---
 
 <details>
-<summary><b>Información técnica · Informació tècnica</b> (no hace falta para usarlo)</summary>
+<summary><b>Technical information · Información técnica · Informació tècnica</b></summary>
 
 ### Archivos del repositorio
 
@@ -108,8 +150,9 @@ Un exemple complet amb captures, de principi a fi: **[llegir el tutorial](TUTORI
 |---|---|
 | `Hoja_respuestas_80.pdf`, `Hoja_respuestas_80_ABCDE.pdf` | Hojas sin numerar en castellano, A–D y A–E (para la clave) |
 | `Full_respostes_80_ABCD.pdf`, `Full_respostes_80_ABCDE.pdf` | Fulls sense numerar en valencià, A–D i A–E (per a la clau) |
-| `Hojas_numeradas_*_001-030.pdf`, `Fulls_numerats_*_001-030.pdf` | Packs de 30 hojas numeradas (nº y código de barras) |
-| `docs/` | Versión web (se publica con GitHub Pages) |
+| `Answer_sheet_80_ABCD.pdf`, `Answer_sheet_80_ABCDE.pdf` | Unnumbered sheets in English, A–D and A–E (for the answer key) |
+| `Hojas_numeradas_*`, `Fulls_numerats_*`, `Numbered_sheets_*` (`_001-030.pdf`) | Packs de 30 hojas numeradas (nº y código de barras) |
+| `docs/` | Versión web (se publica con GitHub Pages). Un solo código en español; las traducciones están en `docs/textos.js` y `node pruebas/idiomas.mjs` avisa si falta alguna |
 | `corrector_omr.py` | Corrector de escritorio (ventana en el navegador o consola) |
 | `Instalar_Windows.bat`, `windows/` | Instalador para Windows, desinstalador e icono |
 | `Instalar_Linux.sh`, `linux/` | Instalador para LliureX/Linux (sin administrador), desinstalador e icono |
@@ -136,14 +179,16 @@ python3 corrector_omr.py --todo escaneo_completo.pdf -o notas.xlsx --penalizacio
 ### Generar o modificar las hojas
 
 ```bash
-python3 variants.py                    # las 4 hojas sin numerar
+python3 variants.py                    # las 6 hojas sin numerar
 python3 numbered.py 30 1               # 30 hojas numeradas (castellano, A–D) desde la 1
 python3 numbered.py 30 31              # siguiente pack: hojas 31 a 60
 python3 numbered.py 30 1 va 5          # 30 fulls numerats (valencià, A–E)
+python3 numbered.py 30 1 en 4          # 30 numbered sheets (English, A–D)
 ```
 
 ### Historial de versiones
 
+**v1.7**: la versión web está en castellano, valenciano e inglés, según el idioma del navegador, con el mismo código para los tres; hojas de respuestas en inglés.
 **v1.6**: hoja v1.2: código de barras del nº de hoja en la cabecera (sin QR), sin fondos grises, instrucciones nuevas (MODELO solo si lo pide el profesor/a, tachar con X); el programa lee las hojas nuevas y las antiguas. Lee fotos con esquinas fuera de la imagen (usa las marcas de los lados) y X dibujadas a mano; avisa de preguntas fuera de la foto. Varias correctas: si el alumno marca solo parte, se elige fallo, acierto, parte proporcional o ni suma ni resta. En la clave también se puede tachar con X.
 **v1.5**: revisión a fondo (visión artificial, profesorado y usabilidad). Lee lápiz 2B y tinta azul clara, hojas con una esquina tapada, papel curvado y fotos movidas; avisa de letras rodeadas, hojas en blanco, NIA incompleto y modelo sin clave; filas «No presentado» en el Excel; corrección a mano de preguntas dudosas en la web; muchos arreglos del corrector de escritorio y del instalador; instrucciones de la hoja más claras (hasta qué pregunta contestar, NIA opcional, no rodear) y nº de hoja también en bloques negros gruesos bajo el QR (se lee aunque la foto salga movida o el QR esté garabateado; las hojas antiguas se siguen leyendo igual). Más opciones de nota (nota sobre, redondeo, varias correctas «vale cualquiera») y lista de clase con los nombres en el Excel; en el móvil se puede corregir cualquier pregunta, el modelo y el nº de hoja, anular preguntas y las imágenes se guardan al recargar. Instalador para LliureX/Linux con acceso directo en el menú y el Escritorio (`corregir.sh` se prepara solo en LliureX/Ubuntu 24.04).
 **v1.4**: versión web para el móvil (`docs/`), con escáner continuo, fotos y PDF, Excel, instalable y sin conexión. Corregido el campo de penalización «Otro…». Tutoriales en castellano y valenciano.
@@ -154,6 +199,6 @@ python3 numbered.py 30 1 va 5          # 30 fulls numerats (valencià, A–E)
 
 ---
 
-**Licencia · Llicència:** [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.es). Se puede usar, adaptar y compartir citando la autoría y con la misma licencia · Es pot usar, adaptar i compartir citant l'autoria i amb la mateixa llicència.
+**License · Licencia · Llicència:** [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.es). Free to use, adapt and share with attribution and under the same license · Se puede usar, adaptar y compartir citando la autoría y con la misma licencia · Es pot usar, adaptar i compartir citant l'autoria i amb la mateixa llicència.
 
-> Versión de pruebas: revisa siempre las hojas marcadas en amarillo antes de dar las notas por buenas · Versió de proves: revisa sempre els fulls marcats en groc abans de donar les notes per bones.
+> Beta version: always check the sheets marked in yellow before accepting the grades · Versión de pruebas: revisa siempre las hojas marcadas en amarillo antes de dar las notas por buenas · Versió de proves: revisa sempre els fulls marcats en groc abans de donar les notes per bones.

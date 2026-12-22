@@ -74,6 +74,30 @@ TEXTS = {
         "footer": "Plantilla OMR v{v} · A4 · 80 × {n} opcions",
         "code_hint": "Núm. de full en codi: no escrigues en aquesta zona",
     },
+    "en": {
+        "title": "ANSWER SHEET",
+        "doc": "Answer sheet",
+        "personal": "STUDENT INFORMATION",
+        "name": "FIRST NAME", "surname": "LAST NAME",
+        "hint": "WRITE IN CAPITALS · ONE LETTER PER BOX · USE SPACES",
+        "module": "COURSE / SUBJECT", "group": "GROUP / CLASS", "date": "DATE",
+        "instr": "INSTRUCTIONS",
+        "lines": [
+            "1. Use a black or dark blue pen, or a No. 2 (2B) pencil.",
+            "2. Do not fold the sheet or write outside the spaces.",
+            "3. Student ID and exam code: only if your teacher asks.",
+            "4. Mark your VERSION only if your teacher asks.",
+            "5. Fill in the whole bubble (circling it is not read).",
+            "6. Cross out with an X any answer you want to cancel.",
+        ],
+        "ok": "CORRECT", "bad": "INCORRECT",
+        "cap1": "Answer: B", "cap2": "Changed to: C",
+        "note": "Incorrect marks may not be read and may count as a blank question.",
+        "code": "EXAM CODE", "nia": "STUDENT ID NUMBER",
+        "model": "VERSION", "answers": "ANSWERS", "grade": "GRADE",
+        "footer": "OMR template v{v} · A4 · 80 × {n} options",
+        "code_hint": "Sheet number code: do not write in this area",
+    },
 }
 
 # ArUco DICT_4X4_50, ids 0 = arriba-izq, 1 = arriba-der, 2 = abajo-der, 3 = abajo-izq
@@ -427,6 +451,9 @@ def qr_text(nopts, sheet_no):
     return f"OMR{VERSION}-{nopts}-{sheet_no:03d}"
 
 
+NUMBERED = {"es": "Hojas_numeradas", "va": "Fulls_numerats", "en": "Numbered_sheets"}
+
+
 def generate(out, lang="es", nopts=4, numbers=None):
     """numbers: None (una hoja sin numerar) o un iterable de números de hoja."""
     T = TEXTS[lang]
@@ -446,7 +473,7 @@ def generate(out, lang="es", nopts=4, numbers=None):
 
 def main():
     ap = argparse.ArgumentParser(description="Genera hojas de respuestas OMR v" + VERSION)
-    ap.add_argument("--idioma", choices=["es", "va"], default="es")
+    ap.add_argument("--idioma", choices=["es", "va", "en"], default="es")
     ap.add_argument("--opciones", type=int, choices=[4, 5], default=4)
     ap.add_argument("--numeradas", type=int, default=0, help="nº de hojas numeradas con QR (0 = una hoja sin numerar)")
     ap.add_argument("--desde", type=int, default=1, help="primer número de hoja")
@@ -455,14 +482,14 @@ def main():
     letters = "ABCDE"[:a.opciones]
     if a.numeradas:
         nums = range(a.desde, a.desde + a.numeradas)
-        base = "Hojas_numeradas" if a.idioma == "es" else "Fulls_numerats"
+        base = NUMBERED[a.idioma]
         out = a.salida or f"{base}_{letters}_{nums[0]:03d}-{nums[-1]:03d}.pdf"
     else:
         nums = None
         if a.idioma == "es":
             out = a.salida or ("Hoja_respuestas_80.pdf" if a.opciones == 4 else "Hoja_respuestas_80_ABCDE.pdf")
         else:
-            out = a.salida or f"Full_respostes_80_{letters}.pdf"
+            out = a.salida or f"{'Full_respostes' if a.idioma == 'va' else 'Answer_sheet'}_80_{letters}.pdf"
     generate(out, a.idioma, a.opciones, nums)
     print("ok", out)
 

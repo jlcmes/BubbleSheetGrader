@@ -1,6 +1,6 @@
-/* Corrector Hoja de Burbujas · versión web 1.6 (interfaz) */
+/* Corrector Hoja de Burbujas · versión web 1.7 (interfaz) */
 'use strict';
-const VERSION = '1.6';
+const VERSION = '1.7';
 const $ = s => document.querySelector(s);
 const STORE = 'omr-sesion-v1';
 
@@ -58,7 +58,7 @@ let msgId = 1;
 worker.onmessage = e => {
   const m = e.data;
   if (m.type === 'ready') { workerReady = true; $('#loading').hidden = true; return; }
-  if (m.type === 'fatal') { $('#loading').className = 'banner err'; $('#loading').textContent = 'No se ha podido cargar el lector (' + m.error + '). Recarga la página con conexión a internet; si sigue fallando, actualiza Chrome o Safari.'; return; }
+  if (m.type === 'fatal') { $('#loading').className = 'banner err'; $('#loading').textContent = T`No se ha podido cargar el lector (` + m.error + T`). Recarga la página con conexión a internet; si sigue fallando, actualiza Chrome o Safari.`; return; }
   const p = pending.get(m.id);
   if (p) { pending.delete(m.id); p(m); }
 };
@@ -79,7 +79,7 @@ function toast(msg, ms) {
 function toastUndo(msg, undo) {
   const t = $('#toast');
   t.textContent = msg + ' ';
-  const b = document.createElement('button'); b.textContent = 'Deshacer';
+  const b = document.createElement('button'); b.textContent = T`Deshacer`;
   b.onclick = () => { t.style.display = 'none'; undo(); };
   t.appendChild(b); t.style.display = 'block';
   clearTimeout(toast._t); toast._t = setTimeout(() => { t.style.display = 'none'; }, 7000);
@@ -97,7 +97,7 @@ function friendlyError(msg) {
   return m;
 }
 function busy(msg) { const b = $('#busy'); b.textContent = msg || ''; b.style.display = msg ? 'block' : 'none'; }
-const fmt = n => n == null ? '—' : String(n.toFixed(2)).replace('.', ',').replace(/,00$/, '').replace(/(,\d)0$/, '$1');
+const fmt = n => n == null ? '—' : String(+n.toFixed(2)).replace('.', LANG === 'en' ? '.' : ',');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 function imageDataFromCanvas(c) { const ctx = c.getContext('2d', { willReadFrequently: true }); return ctx.getImageData(0, 0, c.width, c.height); }
@@ -114,10 +114,10 @@ function canvasFrom(src, w, h, maxSide) {
 let queue = Promise.resolve(), queued = 0;
 function enqueue(label, getCanvas) {
   queued++;
-  busy(`Leyendo hojas… quedan ${queued}`);
+  busy(T`Leyendo hojas… quedan ${queued}`);
   queue = queue.then(async () => {
     try {
-      if (!workerReady) { busy('Preparando el lector…'); await new Promise(r => { const i = setInterval(() => { if (workerReady) { clearInterval(i); r(); } }, 200); }); }
+      if (!workerReady) { busy(T`Preparando el lector…`); await new Promise(r => { const i = setInterval(() => { if (workerReady) { clearInterval(i); r(); } }, 200); }); }
       const c = await getCanvas();
       const img = imageDataFromCanvas(c);
       const m = await ask('read', { width: img.width, height: img.height, data: img.data.buffer }, [img.data.buffer]);
@@ -126,7 +126,7 @@ function enqueue(label, getCanvas) {
       addSheet(label, { error: String(err && err.message || err) });
     } finally {
       queued--;
-      busy(queued ? `Leyendo hojas… quedan ${queued}` : '');
+      busy(queued ? T`Leyendo hojas… quedan ${queued}` : '');
     }
   });
   return queue;
@@ -137,7 +137,7 @@ async function addFiles(files) {
     if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
       try { await addPdf(f); }
       catch (err) { addSheet(f.name, { error: friendlyError('PDF ' + (err && (err.name || err.message) || err)) }); }
-      finally { busy(queued ? `Leyendo hojas… quedan ${queued}` : ''); }
+      finally { busy(queued ? T`Leyendo hojas… quedan ${queued}` : ''); }
     } else enqueue(f.name, async () => {
       const bmp = await createImageBitmap(f, { imageOrientation: 'from-image' });
       const c = canvasFrom(bmp, bmp.width, bmp.height, 3200);
@@ -149,7 +149,7 @@ async function addFiles(files) {
 
 let pdfjs = null;
 async function addPdf(file) {
-  busy('Abriendo PDF…');
+  busy(T`Abriendo PDF…`);
   if (!pdfjs) {
     pdfjs = await import('./lib/pdf.min.mjs');
     pdfjs.GlobalWorkerOptions.workerSrc = 'lib/pdf.worker.min.mjs';
@@ -197,17 +197,17 @@ function addSheet(label, res) {
   // misma hoja fotografiada otra vez: se queda la última
   if (role === 'alumno' && res.hoja != null) {
     const prev = S.sheets.find(s => s.role === 'alumno' && s.res.hoja === res.hoja);
-    if (prev) { removeSheet(prev.id, true); toast(`Hoja ${res.hoja} repetida: me quedo con la última lectura`); }
+    if (prev) { removeSheet(prev.id, true); toast(T`Hoja ${res.hoja} repetida: me quedo con la última lectura`); }
   }
   // la misma clave dos veces (o una clave nueva del mismo modelo): sustituye a la anterior
   if (role === 'clave') {
     const m = OMR.MODELS.includes(res.modelo) ? res.modelo : '';
     const prev = S.sheets.find(s => s.role === 'clave' && (s.model != null ? s.model : (OMR.MODELS.includes(s.res.modelo) ? s.res.modelo : '')) === m);
-    if (prev) { removeSheet(prev.id, true); toast(m ? `Clave del modelo ${m} actualizada` : 'Clave actualizada'); }
+    if (prev) { removeSheet(prev.id, true); toast(m ? T`Clave del modelo ${m} actualizada` : T`Clave actualizada`); }
   }
   S.sheets.push({ id, label, res, role, model: null });
-  if (role === 'clave') toast(`Clave añadida${res.modelo && res.modelo !== '?' ? ' · modelo ' + res.modelo : ''}`);
-  else if (role === 'error') toast(`${label}: ${res.error}`, 4000);
+  if (role === 'clave') toast(T`Clave añadida${res.modelo && res.modelo !== '?' ? T` · modelo ` + res.modelo : ''}`);
+  else if (role === 'error') toast(`${label}: ${tr(res.error)}`, 4000);
   save(); render();
   return { id, role };
 }
@@ -220,7 +220,7 @@ function removeSheet(id, silent) {
   if (silent) { if (r) URL.revokeObjectURL(r.url); return; }
   save(); render();
   // quitar por error no debe obligar a volver a fotografiar la hoja
-  toastUndo(gone.role === 'clave' ? 'Clave quitada.' : gone.role === 'error' ? 'Aviso quitado.' : `Hoja ${gone.res.hoja != null ? gone.res.hoja : ''} quitada.`, () => {
+  toastUndo(gone.role === 'clave' ? T`Clave quitada.` : gone.role === 'error' ? T`Aviso quitado.` : T`Hoja ${gone.res.hoja != null ? gone.res.hoja : ''} quitada.`, () => {
     S.sheets.splice(Math.min(idx, S.sheets.length), 0, gone);
     if (r) { revImages.set(id, r); if (r.blob) IDB.put(id, { w: r.w, h: r.h, scale: r.scale, blob: r.blob }); }
     save(); render();
@@ -267,34 +267,34 @@ function render() {
   $('#keys').innerHTML = kl.length ? kl.map(s => {
     const n = Object.values(s.res.respuestas || {}).filter(Boolean).length;
     const cur = s.model != null ? s.model : (OMR.MODELS.includes(s.res.modelo) ? s.res.modelo : '');
-    const opts = ['', 'A', 'B', 'C', 'D'].map(m => `<option value="${m}" ${cur === m ? 'selected' : ''}>${m ? 'Modelo ' + m : 'Único / sin modelo'}</option>`).join('');
-    return `<div class="row" data-id="${s.id}" tabindex="0" role="button" aria-label="Ver clave ${esc(s.label)}"><div class="num k">✓</div><div class="main"><div class="t">${n} preguntas</div><div class="s">${s.res.opciones} opciones · ${esc(s.label)}</div></div>
+    const opts = ['', 'A', 'B', 'C', 'D'].map(m => `<option value="${m}" ${cur === m ? 'selected' : ''}>${m ? T`Modelo ` + m : T`Único / sin modelo`}</option>`).join('');
+    return T`<div class="row" data-id="${s.id}" tabindex="0" role="button" aria-label="Ver clave ${esc(s.label)}"><div class="num k">✓</div><div class="main"><div class="t">${n} preguntas</div><div class="s">${s.res.opciones} opciones · ${esc(s.label)}</div></div>
       <select data-model="${s.id}" aria-label="Modelo de esta clave">${opts}</select></div>`;
-  }).join('') : '<div class="empty">Aún no hay ninguna clave. Fotografía la hoja sin número con las respuestas correctas.</div>';
+  }).join('') : T`<div class="empty">Aún no hay ninguna clave. Fotografía la hoja sin número con las respuestas correctas.</div>`;
   $('#keyErr').hidden = !err;
-  $('#keyErr').textContent = err ? '⚠ ' + err + (/MODELO/.test(err) ? '. Elige su modelo en el desplegable de la clave o quita la que sobra (tócala y «Quitar»).'
-    : /dos claves/.test(err) ? '. Cambia el modelo de una de ellas en su desplegable o quita la que sobra.' : '') : '';
+  $('#keyErr').textContent = err ? '⚠ ' + tr(err) + (/MODELO/.test(err) ? T`. Elige su modelo en el desplegable de la clave o quita la que sobra (tócala y «Quitar»).`
+    : /dos claves/.test(err) ? T`. Cambia el modelo de una de ellas en su desplegable o quita la que sobra.` : '') : '';
   // resultados
   $('#resCount').textContent = rows.length ? ` (${rows.length})` : '';
   $('#results').innerHTML = rows.length ? rows.map(r => {
     const cls = r.nota == null ? '' : (aprobado(r.nota) ? 'apr' : 'sus');
-    const sub = r.nota == null ? (keys ? 'sin clave para este modelo: añade la clave de ese modelo' : err ? 'sin nota: revisa el aviso rojo de la clave' : 'sin nota: falta la clave (la hoja sin número)')
-      : `${r.aciertos} bien · ${r.fallos} mal · ${r.blanco} en blanco`;
-    return `<div class="row" data-open="${r.id}" tabindex="0" role="button" aria-label="Revisar hoja ${r.hoja != null ? r.hoja : 'sin número'}, nota ${fmt(r.nota)}"><div class="num">${r.hoja != null ? r.hoja : '?'}</div><div class="main">
-      ${r.alumno ? '<div class="who">' + esc(r.alumno) + '</div>' : ''}<div class="t">${r.modelo ? '<span class="badge">Modelo ' + esc(r.modelo) + '</span>' : ''}${r.nia ? '<span class="badge">NIA ' + esc(r.nia) + '</span>' : ''}</div>
-      <div class="s">${sub}</div>${r.revisar.length ? `<div class="warn">⚠ ${esc(r.revisar.join('; '))}</div>` : ''}</div>
+    const sub = r.nota == null ? (keys ? T`sin clave para este modelo: añade la clave de ese modelo` : err ? T`sin nota: revisa el aviso rojo de la clave` : T`sin nota: falta la clave (la hoja sin número)`)
+      : T`${r.aciertos} bien · ${r.fallos} mal · ${r.blanco} en blanco`;
+    return `<div class="row" data-open="${r.id}" tabindex="0" role="button" aria-label="${T`Revisar hoja ${r.hoja != null ? r.hoja : T`sin número`}, nota ${fmt(r.nota)}`}"><div class="num">${r.hoja != null ? r.hoja : '?'}</div><div class="main">
+      ${r.alumno ? '<div class="who">' + esc(r.alumno) + '</div>' : ''}<div class="t">${r.modelo ? T`<span class="badge">Modelo ` + esc(r.modelo) + '</span>' : ''}${r.nia ? T`<span class="badge">NIA ` + esc(r.nia) + '</span>' : ''}</div>
+      <div class="s">${sub}</div>${r.revisar.length ? `<div class="warn">⚠ ${esc(r.revisar.map(tr).join('; '))}</div>` : ''}</div>
       <div class="nota ${cls}">${fmt(r.nota)}</div></div>`;
-  }).join('') : '<div class="empty">Cuando añadas exámenes, aquí aparecerán las notas. Toca una hoja para revisarla.</div>';
-  if (!rows.length && kl.length) $('#results').innerHTML = '<div class="empty">Clave lista. Ahora añade los exámenes (hojas numeradas).</div>';
+  }).join('') : T`<div class="empty">Cuando añadas exámenes, aquí aparecerán las notas. Toca una hoja para revisarla.</div>`;
+  if (!rows.length && kl.length) $('#results').innerHTML = T`<div class="empty">Clave lista. Ahora añade los exámenes (hojas numeradas).</div>`;
   const errs = S.sheets.filter(s => s.role === 'error');
-  $('#errors').innerHTML = errs.map(s => `<div class="row"><div class="num e">!</div><div class="main"><div class="t">No se ha podido leer</div><div class="s">${esc(s.label)}: ${esc(s.res.error)}</div></div><button class="ghost" data-del="${s.id}">Quitar</button></div>`).join('');
+  $('#errors').innerHTML = errs.map(s => T`<div class="row"><div class="num e">!</div><div class="main"><div class="t">No se ha podido leer</div><div class="s">${esc(s.label)}: ${esc(tr(s.res.error))}</div></div><button class="ghost" data-del="${s.id}">Quitar</button></div>`).join('');
   // estadísticas
   const notas = rows.filter(r => !r.enBlanco).map(r => r.nota).filter(n => n != null);   // las hojas en blanco no cuentan en la media
   $('#stats').hidden = !notas.length;
   if (notas.length) {
     const media = notas.reduce((a, b) => a + b, 0) / notas.length;
     const apr = notas.filter(aprobado).length;
-    $('#stats').innerHTML = `<div><b>${notas.length}</b>corregidos</div><div><b>${fmt(media)}</b>media</div><div><b>${apr}</b>aprobados</div><div><b>${notas.length - apr}</b>suspensos</div>`;
+    $('#stats').innerHTML = T`<div><b>${notas.length}</b>corregidos</div><div><b>${fmt(media)}</b>media</div><div><b>${apr}</b>aprobados</div><div><b>${notas.length - apr}</b>suspensos</div>`;
   }
   $('#btnExcel').disabled = $('#btnShare').disabled = !rows.length;
 }
@@ -347,7 +347,7 @@ function readOpts() {
   save(); render();
 }
 function restoreOpts() {
-  $('#osobre').value = String(S.opts.sobre).replace('.', ',');
+  $('#osobre').value = String(S.opts.sobre).replace('.', LANG === 'en' ? '.' : ',');
   $('#opaso').value = String(S.opts.paso);
   $('#ovarias').value = S.opts.varias;
   $('#olista').value = (S.opts.lista || []).join('\n');
@@ -365,11 +365,11 @@ function openReview(id) {
   const row = rows.find(r => r.id === id);
   const key = s.role === 'alumno' ? (row && row.clave) : null;
   if (revId !== id) fixExtra.clear();
-  $('#revTitle').textContent = s.role === 'clave' ? 'Clave' : `Hoja ${s.res.hoja != null ? s.res.hoja : '(sin número)'}`;
-  $('#revRole').textContent = s.role === 'clave' ? 'Es un examen' : 'Usar como clave';
+  $('#revTitle').textContent = s.role === 'clave' ? T`Clave` : T`Hoja ${s.res.hoja != null ? s.res.hoja : T`(sin número)`}`;
+  $('#revRole').textContent = s.role === 'clave' ? T`Es un examen` : T`Usar como clave`;
   $('#revInfo').innerHTML = s.role === 'clave' ? `<p class="hint">${esc(s.label)}</p>` :
-    `${row && row.alumno ? `<p class="who" style="font-size:15px;margin:0">${esc(row.alumno)}</p>` : ''}<p><b style="font-size:22px">${fmt(row && row.nota)}</b> ${row && row.nota != null ? `· ${row.aciertos} bien, ${row.fallos} mal, ${row.blanco} en blanco` : ''}</p>
-     <p class="hint">${esc(s.label)}${row && row.revisar.length ? '<br><span class="warn">⚠ ' + esc(row.revisar.join('; ')) + '</span>' : ''}</p>`;
+    `${row && row.alumno ? `<p class="who" style="font-size:15px;margin:0">${esc(row.alumno)}</p>` : ''}<p><b style="font-size:22px">${fmt(row && row.nota)}</b> ${row && row.nota != null ? T`· ${row.aciertos} bien, ${row.fallos} mal, ${row.blanco} en blanco` : ''}</p>
+     <p class="hint">${esc(s.label)}${row && row.revisar.length ? '<br><span class="warn">⚠ ' + esc(row.revisar.map(tr).join('; ')) + '</span>' : ''}</p>`;
   revId = id;
   renderFix(s); renderEdit(s);
   const img = revImages.get(id);
@@ -410,13 +410,13 @@ function renderFix(s) {
   const qs = s.role === 'error' ? [] : [...new Set([...Object.keys(s.res.dudas || {}), ...Object.keys(s.res.manual || {}), ...fixExtra])].map(Number).sort((a, b) => a - b);
   if (!qs.length) { box.innerHTML = ''; return; }
   const letters = 'ABCDE'.slice(0, s.res.opciones || 4).split('');
-  box.innerHTML = `<div class="fix"><b>Revisa estas preguntas</b><div class="hint" style="margin:2px 0 0">Mira la imagen de abajo y toca la respuesta que vale para cada pregunta. La nota se recalcula sola.</div>` +
+  box.innerHTML = T`<div class="fix"><b>Revisa estas preguntas</b><div class="hint" style="margin:2px 0 0">Mira la imagen de abajo y toca la respuesta que vale para cada pregunta. La nota se recalcula sola.</div>` +
     qs.map(q => {
       const cur = (s.res.respuestas || {})[q] || '';
       const why = (s.res.dudas || {})[q] || (s.res.manual && s.res.manual[q] ? 'corregida a mano' : '');
-      return `<div class="q"><b>P${q}</b>${letters.map(L => `<button type="button" data-fix="${q}" data-l="${L}" class="${cur.includes(L) ? 'on' : ''}" aria-pressed="${cur.includes(L)}">${L}</button>`).join('')}
+      return T`<div class="q"><b>P${q}</b>${letters.map(L => `<button type="button" data-fix="${q}" data-l="${L}" class="${cur.includes(L) ? 'on' : ''}" aria-pressed="${cur.includes(L)}">${L}</button>`).join('')}
         <button type="button" data-fix="${q}" data-l="" style="min-width:auto;padding:8px 10px" class="${cur ? '' : 'on'}" aria-pressed="${!cur}">En blanco</button>
-        <span class="hint" style="margin:0">${esc(why)}</span></div>`;
+        <span class="hint" style="margin:0">${esc(tr(why))}</span></div>`;
     }).join('') + '</div>';
 }
 // corregir cualquier pregunta, el modelo o el nº de hoja
@@ -424,9 +424,9 @@ function renderEdit(s) {
   const box = $('#revEdit');
   if (s.role === 'error') { box.innerHTML = ''; return; }
   const nq = Object.keys(s.res.respuestas || {}).length || 80;
-  const mOpts = ['', 'A', 'B', 'C', 'D'].map(m => `<option value="${m}" ${(s.res.modelo || '') === m ? 'selected' : ''}>${m ? 'Modelo ' + m : 'Sin modelo'}</option>`).join('');
-  box.innerHTML = `<div class="edit">
-    ${s.role === 'alumno' ? `<label>Nº de hoja<input id="edHoja" inputmode="numeric" value="${s.res.hoja != null ? s.res.hoja : ''}" placeholder="sin número"></label>
+  const mOpts = ['', 'A', 'B', 'C', 'D'].map(m => `<option value="${m}" ${(s.res.modelo || '') === m ? 'selected' : ''}>${m ? T`Modelo ` + m : T`Sin modelo`}</option>`).join('');
+  box.innerHTML = T`<div class="edit">
+    ${s.role === 'alumno' ? T`<label>Nº de hoja<input id="edHoja" inputmode="numeric" value="${s.res.hoja != null ? s.res.hoja : ''}" placeholder="sin número"></label>
     <label>Modelo<select id="edModelo">${mOpts}</select></label>` : ''}
     <div class="full"><label>Corregir otra pregunta<input id="edQ" inputmode="numeric" placeholder="nº de pregunta (1–${nq})"></label><button type="button" class="sec" id="edQgo">Corregir</button></div>
   </div>`;
@@ -435,7 +435,7 @@ $('#revEdit').addEventListener('click', e => {
   if (!e.target.closest('#edQgo')) return;
   const s = S.sheets.find(x => x.id === revId); if (!s) return;
   const q = parseInt($('#edQ').value, 10);
-  if (!(q >= 1 && String(q) in (s.res.respuestas || {}))) { toast('Escribe un número de pregunta de la hoja, por ejemplo 12.'); $('#edQ').focus(); return; }
+  if (!(q >= 1 && String(q) in (s.res.respuestas || {}))) { toast(T`Escribe un número de pregunta de la hoja, por ejemplo 12.`); $('#edQ').focus(); return; }
   fixExtra.add(q); renderFix(s);
   const b = $('#revFix').querySelector(`[data-fix="${q}"]`); if (b) { b.scrollIntoView({ block: 'center' }); b.focus(); }
 });
@@ -447,9 +447,9 @@ $('#revEdit').addEventListener('change', e => {
     s.res.avisos = (s.res.avisos || []).filter(a => !/modelos marcados/.test(a));
   } else if (e.target.id === 'edHoja') {
     const v = e.target.value.trim(), n = parseInt(v, 10);
-    if (v && !(n >= 1 && n <= 999)) { toast('El nº de hoja tiene que ser un número entre 1 y 999.'); return; }
+    if (v && !(n >= 1 && n <= 999)) { toast(T`El nº de hoja tiene que ser un número entre 1 y 999.`); return; }
     const dup = v && S.sheets.find(x => x !== s && x.role === 'alumno' && x.res.hoja === n);
-    if (dup && !confirm(`Ya hay otra hoja con el nº ${n}. ¿Ponerlo igualmente?`)) { e.target.value = s.res.hoja != null ? s.res.hoja : ''; return; }
+    if (dup && !confirm(T`Ya hay otra hoja con el nº ${n}. ¿Ponerlo igualmente?`)) { e.target.value = s.res.hoja != null ? s.res.hoja : ''; return; }
     s.res.hoja = v ? n : null; s.res.hojaManual = true;
     s.res.avisos = (s.res.avisos || []).filter(a => !/QR no leído|código de barras no leído|hoja sin número con NIA/.test(a));
   } else return;
@@ -496,10 +496,10 @@ async function buildExcel() {
   const listLen = (S.opts.lista || []).length;
   const nq = Math.max(80 * 0, ...Object.values(allKeys).flatMap(k => Object.keys(k).map(Number)), 1);
   const wb = new ExcelJS.Workbook();
-  wb.creator = 'Corrector Hoja de Burbujas ' + VERSION;
-  const ws = wb.addWorksheet('Resultados', { views: [{ state: 'frozen', xSplit: 2, ySplit: 1 }] });
-  const head = ['Nº hoja', 'Alumno/a', 'Modelo', 'NIA', 'Código examen', 'Aciertos', 'Fallos', 'En blanco', 'Nota', 'Revisar', 'Archivo'];
-  for (let q = 1; q <= nq; q++) head.push('P' + q);
+  wb.creator = T`Corrector Hoja de Burbujas ` + VERSION;
+  const ws = wb.addWorksheet(T`Resultados`, { views: [{ state: 'frozen', xSplit: 2, ySplit: 1 }] });
+  const head = [T`Nº hoja`, T`Alumno/a`, T`Modelo`, T`NIA`, T`Código examen`, T`Aciertos`, T`Fallos`, T`En blanco`, T`Nota`, T`Revisar`, T`Archivo`];
+  for (let q = 1; q <= nq; q++) head.push(T`P` + q);
   ws.addRow(head);
   ws.getRow(1).eachCell(c => { c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF222222' } }; c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; });
   const colors = { ok: 'FFC6EFCE', bad: 'FFFFC7CE', blank: 'FFEDEDED', part: 'FFDDEBF7' };
@@ -516,7 +516,7 @@ async function buildExcel() {
   for (const r of all) {
     const man = Object.keys(r.manual || {});
     const vals = [r.hoja, r.alumno || '', r.modelo, r.nia, r.codigo, r.aciertos, r.fallos, r.blanco, r.nota,
-      r.revisar.concat(man.length ? ['corregidas a mano: ' + man.join(', ')] : []).join('; '), r.archivo];
+      r.revisar.map(tr).concat(man.length ? [T`corregidas a mano: ` + man.join(', ')] : []).join('; '), r.archivo];
     for (let q = 1; q <= nq; q++) vals.push((r.respuestas || {})[q] || '');
     const row = ws.addRow(vals);
     for (let q = 1; q <= nq; q++) {
@@ -533,53 +533,53 @@ async function buildExcel() {
   for (let q = 1; q <= nq; q++) ws.getColumn(11 + q).width = 4.5;
   ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: 11 + nq } };
 
-  const ks = wb.addWorksheet('Claves');
-  const kh = ['Modelo', 'Nº preguntas']; for (let q = 1; q <= nq; q++) kh.push('P' + q);
+  const ks = wb.addWorksheet(T`Claves`);
+  const kh = [T`Modelo`, T`Nº preguntas`]; for (let q = 1; q <= nq; q++) kh.push(T`P` + q);
   ks.addRow(kh); ks.getRow(1).font = { bold: true };
   for (const [m, k] of Object.entries(allKeys).sort()) {
-    const v = [m === 'U' ? 'Único' : m, Object.keys(k).length]; for (let q = 1; q <= nq; q++) v.push(k[q] || '');
+    const v = [m === 'U' ? T`Único` : m, Object.keys(k).length]; for (let q = 1; q <= nq; q++) v.push(k[q] || '');
     ks.addRow(v);
   }
-  const lg = wb.addWorksheet('Leyenda');
-  const pasoTxt = { 0.01: 'sin redondear (2 decimales)', 0.1: 'a 1 decimal', 0.25: 'a cuartos (0,25)', 0.5: 'a medios puntos (0,5)', 1: 'a enteros' }[S.opts.paso] || ('a múltiplos de ' + S.opts.paso);
-  [['Nota', `(aciertos − penalización × fallos) / nº de preguntas de la clave × ${fmt(S.opts.sobre)} (mínimo 0), redondeada ${pasoTxt}`],
-   ['Penalización', OMR.penaltyLabel(S.penalty)],
-   ['Verde', 'respuesta correcta'], ['Rojo', 'respuesta incorrecta'], ['Gris', 'en blanco'], ['Azul', 'solo parte de las correctas (según la opción elegida)'],
-   ['Amarillo', 'revisar a mano: marca dudosa, tachadura o aviso'],
-   ['Alumno/a', 'sale de la lista de clase (línea 1 = hoja 1); si no la pusiste, rellénala tú'],
-   ['Tachadas', 'una burbuja rellena con una X grande encima no cuenta'],
-   ['Varias correctas', 'marcarlas todas es acierto; marcar alguna incorrecta es fallo; ' + ({ exactas: 'hay que marcarlas todas (si marca solo parte, es fallo y resta)', cualquiera: 'si marca solo parte, cuenta como acierto', proporcional: 'si marca solo parte, suma la parte proporcional (sin restar)', neutra: 'si marca solo parte, ni suma ni resta' }[S.opts.varias] || '')],
-   ['No presentado', 'nº de hoja que falta entre los leídos: se deja la fila para que la lista no se descuadre'],
-   ['Hoja en blanco', 'sin ninguna respuesta: nota 0, avisada y fuera de la media, por si el alumno/a no se presentó'],
-   ['Versión', 'Corrector Hoja de Burbujas (web) v' + VERSION]].forEach(l => lg.addRow(l));
+  const lg = wb.addWorksheet(T`Leyenda`);
+  const pasoTxt = { 0.01: T`sin redondear (2 decimales)`, 0.1: T`a 1 decimal`, 0.25: T`a cuartos (0,25)`, 0.5: T`a medios puntos (0,5)`, 1: T`a enteros` }[S.opts.paso] || (T`a múltiplos de ` + S.opts.paso);
+  [[T`Nota`, T`(aciertos − penalización × fallos) / nº de preguntas de la clave × ${fmt(S.opts.sobre)} (mínimo 0), redondeada ${pasoTxt}`],
+   [T`Penalización`, tr(OMR.penaltyLabel(S.penalty))],
+   [T`Verde`, T`respuesta correcta`], [T`Rojo`, T`respuesta incorrecta`], [T`Gris`, T`en blanco`], [T`Azul`, T`solo parte de las correctas (según la opción elegida)`],
+   [T`Amarillo`, T`revisar a mano: marca dudosa, tachadura o aviso`],
+   [T`Alumno/a`, T`sale de la lista de clase (línea 1 = hoja 1); si no la pusiste, rellénala tú`],
+   [T`Tachadas`, T`una burbuja rellena con una X grande encima no cuenta`],
+   [T`Varias correctas`, T`marcarlas todas es acierto; marcar alguna incorrecta es fallo; ` + ({ exactas: T`hay que marcarlas todas (si marca solo parte, es fallo y resta)`, cualquiera: T`si marca solo parte, cuenta como acierto`, proporcional: T`si marca solo parte, suma la parte proporcional (sin restar)`, neutra: T`si marca solo parte, ni suma ni resta` }[S.opts.varias] || '')],
+   [T`No presentado`, T`nº de hoja que falta entre los leídos: se deja la fila para que la lista no se descuadre`],
+   [T`Hoja en blanco`, T`sin ninguna respuesta: nota 0, avisada y fuera de la media, por si el alumno/a no se presentó`],
+   [T`Versión`, T`Corrector Hoja de Burbujas (web) v` + VERSION]].forEach(l => lg.addRow(l));
   lg.getColumn(1).width = 16; lg.getColumn(2).width = 90;
   const buf = await wb.xlsx.writeBuffer();
   const d = new Date();
-  const name = `resultados_test_${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.xlsx`;
+  const name = T`resultados_test_${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.xlsx`;
   return new File([buf], name, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
 }
 $('#btnExcel').onclick = async () => {
-  if (queued && !confirm(`Aún quedan ${queued} hojas por leer y no saldrán en el Excel. ¿Descargarlo ya?`)) return;
-  busy('Preparando el Excel…');
+  if (queued && !confirm(T`Aún quedan ${queued} hojas por leer y no saldrán en el Excel. ¿Descargarlo ya?`)) return;
+  busy(T`Preparando el Excel…`);
   try {
     const f = await buildExcel();
     const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  } catch (e) { toast('No se ha podido crear el Excel: ' + e.message, 4000); }
+  } catch (e) { toast(T`No se ha podido crear el Excel: ` + e.message, 4000); }
   busy('');
 };
 $('#btnShare').onclick = async () => {
-  if (queued && !confirm(`Aún quedan ${queued} hojas por leer y no saldrán en el Excel. ¿Compartirlo ya?`)) return;
-  busy('Preparando el Excel…');
+  if (queued && !confirm(T`Aún quedan ${queued} hojas por leer y no saldrán en el Excel. ¿Compartirlo ya?`)) return;
+  busy(T`Preparando el Excel…`);
   try {
     const f = await buildExcel();
     busy('');
-    if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: 'Resultados del test' });
-    else { toast('Este navegador no permite compartir archivos: lo descargo.'); $('#btnExcel').click(); }
-  } catch (e) { busy(''); if (e.name !== 'AbortError') toast('No se ha podido compartir: ' + e.message, 4000); }
+    if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: T`Resultados del test` });
+    else { toast(T`Este navegador no permite compartir archivos: lo descargo.`); $('#btnExcel').click(); }
+  } catch (e) { busy(''); if (e.name !== 'AbortError') toast(T`No se ha podido compartir: ` + e.message, 4000); }
 };
 $('#btnNew').onclick = () => {
-  if (S.sheets.length && !confirm('¿Empezar una corrección nueva? Se borrarán las hojas leídas (descarga antes el Excel si lo necesitas).')) return;
+  if (S.sheets.length && !confirm(T`¿Empezar una corrección nueva? Se borrarán las hojas leídas (descarga antes el Excel si lo necesitas).`)) return;
   for (const r of revImages.values()) URL.revokeObjectURL(r.url);
   revImages.clear(); IDB.clear(); S.sheets = []; S.nextId = 1; save(); render();
 };
@@ -589,6 +589,7 @@ $('#btnPhoto').onclick = () => $('#inPhoto').click();
 $('#btnFiles').onclick = () => $('#inFiles').click();
 $('#inPhoto').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
 $('#inFiles').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
+document.querySelectorAll('[data-idioma]').forEach(b => { b.onclick = () => { if (b.dataset.idioma !== LANG) setLang(b.dataset.idioma); }; });
 $('#helpBtn').onclick = () => $('#dlgHelp').showModal();
 $('#helpClose').onclick = () => $('#dlgHelp').close();
 
@@ -601,24 +602,24 @@ window.addEventListener('beforeunload', e => { if (queued) { e.preventDefault();
 // ------------------------------------------------------------------ escáner continuo
 const scan = { stream: null, running: false, stable: 0, waitRemoval: false, count: 0, timer: null };
 async function startScan() {
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast('Este navegador no permite usar la cámara aquí. Usa «Hacer foto».', 4000); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { toast(T`Este navegador no permite usar la cámara aquí. Usa «Hacer foto».`, 4000); return; }
   try {
     scan.stream = await navigator.mediaDevices.getUserMedia({ audio: false,
       video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } } });
   } catch (e) {
     const n = e && e.name;
     toast(n === 'NotAllowedError' || n === 'SecurityError'
-      ? 'No hay permiso para usar la cámara. Actívalo en los ajustes del navegador (icono del candado › Permisos › Cámara) y vuelve a intentarlo, o usa «Hacer foto».'
-      : n === 'NotFoundError' || n === 'OverconstrainedError' ? 'No se encuentra ninguna cámara. Usa «Fotos o PDF».'
-      : n === 'NotReadableError' ? 'La cámara está ocupada por otra aplicación. Ciérrala y vuelve a intentarlo.'
-      : 'No se ha podido abrir la cámara. Usa «Hacer foto» o «Fotos o PDF».', 7000);
+      ? T`No hay permiso para usar la cámara. Actívalo en los ajustes del navegador (icono del candado › Permisos › Cámara) y vuelve a intentarlo, o usa «Hacer foto».`
+      : n === 'NotFoundError' || n === 'OverconstrainedError' ? T`No se encuentra ninguna cámara. Usa «Fotos o PDF».`
+      : n === 'NotReadableError' ? T`La cámara está ocupada por otra aplicación. Ciérrala y vuelve a intentarlo.`
+      : T`No se ha podido abrir la cámara. Usa «Hacer foto» o «Fotos o PDF».`, 7000);
     return;
   }
   const v = $('#video'); v.srcObject = scan.stream; await v.play().catch(() => {});
   $('#scan').style.display = 'flex';
   scan.running = true; scan.stable = 0; scan.waitRemoval = false; scan.count = 0;
   $('#scanCount').textContent = '';
-  scanMsg('Encuadra la hoja entera con sus 4 esquinas negras');
+  scanMsg(T`Encuadra la hoja entera con sus 4 esquinas negras`);
   scanLoop();
 }
 function stopScan() {
@@ -637,17 +638,17 @@ async function scanLoop() {
     const n = m.n || 0;
     $('#frame').classList.toggle('on', n === 4);
     if (scan.waitRemoval) {
-      if (n < 3) { scan.waitRemoval = false; scanMsg('Pon la siguiente hoja'); }
+      if (n < 3) { scan.waitRemoval = false; scanMsg(T`Pon la siguiente hoja`); }
     } else if (n === 4) {
       scan.stable++;
       if (scan.stable >= 2) { scan.stable = 0; scan.waitRemoval = true; await captureScan(); }
-      else scanMsg('Quieto…');
-    } else { scan.stable = 0; scanMsg(n ? `Se ven ${n} de las 4 esquinas` : 'Encuadra la hoja entera con sus 4 esquinas negras'); }
+      else scanMsg(T`Quieto…`);
+    } else { scan.stable = 0; scanMsg(n ? T`Se ven ${n} de las 4 esquinas` : T`Encuadra la hoja entera con sus 4 esquinas negras`); }
   }
   scan.timer = setTimeout(scanLoop, 300);
 }
 async function captureScan() {
-  scanMsg('Leyendo…');
+  scanMsg(T`Leyendo…`);
   let canvasPromise;
   const track = scan.stream && scan.stream.getVideoTracks()[0];
   if (track && 'ImageCapture' in window) {
@@ -661,18 +662,18 @@ async function captureScan() {
   } else { const v = $('#video'); const c = canvasFrom(v, v.videoWidth, v.videoHeight, 3200); canvasPromise = Promise.resolve(c); }
   const c = await canvasPromise;
   const before = S.nextId;
-  await enqueue('Cámara ' + new Date().toLocaleTimeString('es-ES'), async () => c);
+  await enqueue(T`Cámara ` + new Date().toLocaleTimeString({ es: 'es-ES', va: 'ca-ES' }[LANG]), async () => c);
   const s = S.sheets.find(x => x.id >= before);
   if (!s) return;
   try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
   beep(s.role === 'error' ? 300 : 880);
   // en el escáner un fallo suele ser la hoja moviéndose: no se guarda en la lista, se vuelve a intentar
-  if (s.role === 'error') { removeSheet(s.id, true); save(); render(); scanMsg(`No se ha podido leer: ${esc(s.res.error)}<br>Vuelve a encuadrarla`); scan.waitRemoval = false; return; }
-  scan.count++; $('#scanCount').textContent = `${scan.count} leídas`;
-  if (s.role === 'clave') scanMsg(`<span class="big">Clave${s.res.modelo && s.res.modelo !== '?' ? ' · modelo ' + s.res.modelo : ''}</span>Retírala y pon el primer examen`);
+  if (s.role === 'error') { removeSheet(s.id, true); save(); render(); scanMsg(T`No se ha podido leer: ${esc(tr(s.res.error))}<br>Vuelve a encuadrarla`); scan.waitRemoval = false; return; }
+  scan.count++; $('#scanCount').textContent = T`${scan.count} leídas`;
+  if (s.role === 'clave') scanMsg(T`<span class="big">Clave${s.res.modelo && s.res.modelo !== '?' ? T` · modelo ` + s.res.modelo : ''}</span>Retírala y pon el primer examen`);
   else {
     const r = gradeAll().rows.find(x => x.id === s.id);
-    scanMsg(`<span class="big">Hoja ${s.res.hoja != null ? s.res.hoja : '?'} · ${fmt(r && r.nota)}</span>${r && r.revisar.length ? '⚠ revisar · ' : ''}Retírala y pon la siguiente`);
+    scanMsg(T`<span class="big">Hoja ${s.res.hoja != null ? s.res.hoja : '?'} · ${fmt(r && r.nota)}</span>${r && r.revisar.length ? T`⚠ revisar · ` : ''}Retírala y pon la siguiente`);
   }
 }
 let audioCtx = null;
@@ -695,13 +696,13 @@ $('#scanClose').onclick = stopScan;
     for (const L of ls) (L.template === 'OMR1.2' ? layouts12 : layouts)[L.options.length] = L;
   } catch (e) {}
   render();
-  if (S.sheets.length) { toast(`Recuperada la corrección anterior (${S.sheets.length} hojas)`); restoreImages(); }
+  if (S.sheets.length) { toast(T`Recuperada la corrección anterior (${S.sheets.length} hojas)`); restoreImages(); }
   else IDB.clear();
   if ('serviceWorker' in navigator && window.isSecureContext) {
     const hadSW = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.register('sw.js').catch(() => {});
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (hadSW) toast('Hay una versión nueva del corrector. Se usará al recargar la página (no se pierde la corrección).', 6000);
+      if (hadSW) toast(T`Hay una versión nueva del corrector. Se usará al recargar la página (no se pierde la corrección).`, 6000);
     });
   }
 })();

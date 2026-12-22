@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#111111">
 <meta name="color-scheme" content="only light">
 <meta name="description" content="Corrige exámenes tipo test en papel con la cámara del móvil. Sin IA y sin enviar nada a internet.">
-<title>Corrector Hoja de Burbujas</title>
+<title data-t>Corrector Hoja de Burbujas</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -69,6 +69,7 @@ dialog::backdrop{background:rgba(0,0,0,.5)}
 .frame.on{border-color:#3fd27f;border-style:solid}
 footer{color:var(--mut);font-size:12px;text-align:center;margin-top:20px}
 @media (max-height:500px){header{position:static;padding-top:6px;padding-bottom:6px}#bar{padding-top:6px;padding-bottom:6px}#bar button{padding:9px 12px}}
+.langs{display:flex;justify-content:center;gap:4px;margin-top:20px}.langs button{min-height:44px;font-size:14px}.langs button[aria-pressed=true]{color:var(--ink);font-weight:700;text-decoration:underline}.langs+footer{margin-top:4px}
 footer a{color:var(--mut)}
 details#mas{margin-top:12px}details#mas summary{cursor:pointer;font-weight:600;font-size:14.5px;min-height:44px;display:flex;align-items:center;gap:6px;list-style:none}details#mas summary::-webkit-details-marker{display:none}details#mas summary::before{content:"▸";font-size:16px}details#mas[open] summary::before{content:"▾"}
 .opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px;font-size:14px}.opts label{display:flex;flex-direction:column;gap:4px}.opts .full{grid-column:1/-1}
@@ -79,45 +80,45 @@ details#mas{margin-top:12px}details#mas summary{cursor:pointer;font-weight:600;f
 </style>
 </head>
 <body>
-<header><img src="icons/icon-192.png" alt=""><h1>Corrector Hoja de Burbujas<small>v1.6 · todo se procesa en tu dispositivo</small></h1>
-<button class="ghost" id="helpBtn" style="color:#ddd;min-width:44px;min-height:44px;font-size:20px" aria-label="Ayuda: cómo se usa">?</button></header>
+<header><img src="icons/icon-192.png" alt=""><h1 data-t>Corrector Hoja de Burbujas<small>v1.7 · todo se procesa en tu dispositivo</small></h1>
+<button class="ghost" id="helpBtn" style="color:#ddd;min-width:44px;min-height:44px;font-size:20px" aria-label="?">?</button></header>
 
 <main>
-<div id="loading" class="banner info" role="status">Preparando el lector… la primera vez tarda unos segundos (después funciona sin conexión). Puedes ir añadiendo hojas: se leerán en cuanto esté listo.</div>
+<div data-t id="loading" class="banner info" role="status">Preparando el lector… la primera vez tarda unos segundos (después funciona sin conexión). Puedes ir añadiendo hojas: se leerán en cuanto esté listo.</div>
 <div id="keyErr" class="banner err" hidden></div>
 
 <section class="card">
-<h2>1. Añade las hojas</h2>
-<p class="hint">Empieza por la <b>clave</b> (hoja sin número, con las respuestas correctas) y sigue con los exámenes. Las hojas sin número se toman como clave.</p>
+<h2 data-t>1. Añade las hojas</h2>
+<p data-t class="hint">Empieza por la <b>clave</b> (hoja sin número, con las respuestas correctas) y sigue con los exámenes. Las hojas sin número se toman como clave.</p>
 <div class="btns">
-<button id="btnPhoto">📷 Hacer foto</button>
-<button id="btnFiles" class="sec">📁 Fotos o PDF</button>
-<button id="btnScan" class="sec wide">🎥 Escáner continuo: ir pasando hojas</button>
+<button data-t id="btnPhoto">📷 Hacer foto</button>
+<button data-t id="btnFiles" class="sec">📁 Fotos o PDF</button>
+<button data-t id="btnScan" class="sec wide">🎥 Escáner continuo: ir pasando hojas</button>
 </div>
 <input type="file" id="inPhoto" accept="image/*" capture="environment" hidden>
 <input type="file" id="inFiles" accept="image/*,application/pdf" multiple hidden>
 </section>
 
 <section class="card">
-<h2>2. Clave<span id="keyCount"></span></h2>
-<p class="hint">Si hay varios modelos, una clave por modelo con su burbuja de MODELO marcada. Puedes cambiar el modelo detectado.</p>
+<h2 data-t>2. Clave<span id="keyCount"></span></h2>
+<p data-t class="hint">Si hay varios modelos, una clave por modelo con su burbuja de MODELO marcada. Puedes cambiar el modelo detectado.</p>
 <div id="keys" class="list"><div class="empty">Aún no hay ninguna clave.</div></div>
 </section>
 
 <section class="card">
-<h2>3. ¿Cómo se calcula la nota?</h2>
-<p class="hint">¿Cuánto resta cada fallo? Lo habitual: un tercio con 4 opciones y un cuarto con 5. Puedes cambiarlo cuando quieras: las notas se recalculan solas.</p>
+<h2 data-t>3. ¿Cómo se calcula la nota?</h2>
+<p data-t class="hint">¿Cuánto resta cada fallo? Lo habitual: un tercio con 4 opciones y un cuarto con 5. Puedes cambiarlo cuando quieras: las notas se recalculan solas.</p>
 <div class="pills" id="pen">
-<label><input type="radio" name="p" value="0" checked>No resta</label>
-<label><input type="radio" name="p" value="1">1 fallo = −1 acierto</label>
-<label><input type="radio" name="p" value="1/2">Medio</label>
-<label><input type="radio" name="p" value="1/3">Un tercio</label>
-<label><input type="radio" name="p" value="1/4">Un cuarto</label>
-<label><input type="radio" name="p" value="otro">Otro…</label>
-<span id="potherBox" hidden style="flex-basis:100%;margin-top:6px;font-size:14px"><label for="pother" style="display:inline">Cada fallo resta</label> <input id="pother" placeholder="0,2 o 1/5" inputmode="decimal" style="width:110px" aria-describedby="potherErr"> aciertos <span class="hint">(en positivo)</span><span id="potherErr" role="alert" hidden>Escribe un número, por ejemplo 0,25 o 1/5.</span></span>
+<label data-t><input type="radio" name="p" value="0" checked>No resta</label>
+<label data-t><input type="radio" name="p" value="1">1 fallo = −1 acierto</label>
+<label data-t><input type="radio" name="p" value="1/2">Medio</label>
+<label data-t><input type="radio" name="p" value="1/3">Un tercio</label>
+<label data-t><input type="radio" name="p" value="1/4">Un cuarto</label>
+<label data-t><input type="radio" name="p" value="otro">Otro…</label>
+<span data-t id="potherBox" hidden style="flex-basis:100%;margin-top:6px;font-size:14px"><label for="pother" style="display:inline">Cada fallo resta</label> <input id="pother" placeholder="0,2 o 1/5" inputmode="decimal" style="width:110px" aria-describedby="potherErr"> aciertos <span class="hint">(en positivo)</span><span id="potherErr" role="alert" hidden>Escribe un número, por ejemplo 0,25 o 1/5.</span></span>
 </div>
-<details id="mas"><summary>Más opciones: nota sobre, redondeo, varias correctas, lista de clase</summary>
-<div class="opts">
+<details id="mas"><summary data-t>Más opciones: nota sobre, redondeo, varias correctas, lista de clase</summary>
+<div data-t class="opts">
 <label>Nota sobre<input id="osobre" value="10" inputmode="decimal"></label>
 <label>Redondeo<select id="opaso"><option value="0.01">Sin redondear</option><option value="0.1">A 1 decimal</option><option value="0.25">A cuartos (0,25)</option><option value="0.5">A medios puntos (0,5)</option><option value="1">A enteros</option></select></label>
 <label class="full">Preguntas con varias correctas: si el alumno marca solo parte de ellas<select id="ovarias"><option value="exactas">Es fallo (resta)</option><option value="cualquiera">Es acierto</option><option value="proporcional">Suma la parte proporcional, sin restar</option><option value="neutra">Ni suma ni resta</option></select></label>
@@ -127,40 +128,43 @@ details#mas{margin-top:12px}details#mas summary{cursor:pointer;font-weight:600;f
 </section>
 
 <section class="card">
-<h2>4. Resultados<span id="resCount"></span></h2>
+<h2 data-t>4. Resultados<span id="resCount"></span></h2>
 <div id="stats" class="stats" hidden></div>
 <div id="results" class="list"><div class="empty">Cuando añadas exámenes, aquí aparecerán las notas. Toca una hoja para revisarla.</div></div>
 <div id="errors" class="list"></div>
 </section>
 
-<footer>Corrector Hoja de Burbujas · <a href="https://github.com/jlcmes/HojasTestBurbujas" target="_blank" rel="noopener">hojas y tutorial</a><br>Las fotos no salen de tu dispositivo.</footer>
+<nav class="langs" aria-label="Language / Idioma"><button type="button" class="ghost" data-idioma="en" lang="en">English</button><button type="button" class="ghost" data-idioma="es" lang="es">Castellano</button><button type="button" class="ghost" data-idioma="va" lang="ca-ES-valencia">Valencià</button></nav>
+<footer data-t>Corrector Hoja de Burbujas · <a href="https://github.com/jlcmes/HojasTestBurbujas" target="_blank" rel="noopener">hojas y tutorial</a><br>Las fotos no salen de tu dispositivo.</footer>
 </main>
 
-<div id="bar"><button id="btnExcel" disabled>⬇ Excel</button><button id="btnShare" class="sec" disabled>Compartir</button><button id="btnNew" class="sec">Nueva</button></div>
+<div id="bar"><button id="btnExcel" disabled>⬇ Excel</button><button data-t id="btnShare" class="sec" disabled>Compartir</button><button data-t id="btnNew" class="sec">Nueva</button></div>
 <div id="busy" role="status" aria-live="polite"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 
-<dialog id="dlgRev"><div class="dlg-h"><b id="revTitle">Hoja</b><button class="ghost" id="revRole">Usar como clave</button><button class="ghost" id="revDel">Quitar</button><button class="sec" id="revClose" autofocus>Cerrar</button></div>
+<dialog id="dlgRev"><div class="dlg-h"><b data-t id="revTitle">Hoja</b><button data-t class="ghost" id="revRole">Usar como clave</button><button data-t class="ghost" id="revDel">Quitar</button><button data-t class="sec" id="revClose" autofocus>Cerrar</button></div>
 <div class="dlg-b"><div id="revInfo"></div><div id="revFix"></div><div id="revEdit"></div>
-<div class="legend"><i style="background:#1f8a4c"></i>bien<i style="background:#c0392b"></i>mal<i style="background:#e6a700"></i>correcta no marcada<i style="background:#999"></i>tachada<i style="background:#ff7a00"></i>dudosa</div>
-<canvas id="revCanvas"></canvas><p class="hint" id="revNoImg" hidden>La imagen de esta hoja ya no está guardada en el móvil (por ejemplo, si el navegador liberó espacio). Los resultados sí se conservan.</p></div></dialog>
+<div data-t class="legend"><i style="background:#1f8a4c"></i>bien<i style="background:#c0392b"></i>mal<i style="background:#e6a700"></i>correcta no marcada<i style="background:#999"></i>tachada<i style="background:#ff7a00"></i>dudosa</div>
+<canvas id="revCanvas"></canvas><p data-t class="hint" id="revNoImg" hidden>La imagen de esta hoja ya no está guardada en el móvil (por ejemplo, si el navegador liberó espacio). Los resultados sí se conservan.</p></div></dialog>
 
-<dialog id="dlgHelp"><div class="dlg-h"><b>Cómo se usa</b><button class="sec" id="helpClose" autofocus>Cerrar</button></div><div class="dlg-b">
-<ol>
+<dialog id="dlgHelp"><div class="dlg-h"><b data-t>Cómo se usa</b><button data-t class="sec" id="helpClose" autofocus>Cerrar</button></div><div class="dlg-b">
+<ol data-t>
 <li>Rellena una <b>hoja sin numerar</b> con las respuestas correctas (la del 10). Si hay varios modelos, una por modelo con su burbuja de MODELO marcada.</li>
 <li>Pulsa <b>Hacer foto</b> y fotografía la clave. Después fotografía los exámenes (hojas numeradas), o usa el <b>escáner continuo</b> y ve pasando hojas: cada vez que la cámara ve las cuatro esquinas, la lee sola.</li>
 <li>También puedes subir <b>fotos o PDF</b> escaneados, con la clave mezclada o aparte.</li>
 <li>Elige cuánto restan los fallos y descarga el <b>Excel</b>.</li>
 </ol>
-<p class="hint">Consejos: buena luz, hoja plana y las cuatro esquinas negras dentro de la foto. Si una hoja se fotografía dos veces, se queda la última. Toca una hoja para ver cómo se ha leído, elegir tú la respuesta de las marcas dudosas o corregir cualquier pregunta, el modelo o el nº de hoja.</p>
-<p class="hint">Truco: da a cada alumno/a la hoja con su número de lista y pega la lista de clase en «Más opciones». El Excel saldrá con los nombres y en el orden de tu lista.</p>
-<p class="hint">Para instalarla como una app: en el menú del navegador, <b>Instalar aplicación</b> o <b>Añadir a pantalla de inicio</b>. Funciona sin conexión.</p>
+<p data-t class="hint">Consejos: buena luz, hoja plana y las cuatro esquinas negras dentro de la foto. Si una hoja se fotografía dos veces, se queda la última. Toca una hoja para ver cómo se ha leído, elegir tú la respuesta de las marcas dudosas o corregir cualquier pregunta, el modelo o el nº de hoja.</p>
+<p data-t class="hint">Truco: da a cada alumno/a la hoja con su número de lista y pega la lista de clase en «Más opciones». El Excel saldrá con los nombres y en el orden de tu lista.</p>
+<p data-t class="hint">Para instalarla como una app: en el menú del navegador, <b>Instalar aplicación</b> o <b>Añadir a pantalla de inicio</b>. Funciona sin conexión.</p>
 </div></dialog>
 
 <div id="scan"><video id="video" playsinline muted autoplay></video><div class="frame" id="frame"></div>
-<div id="scanTop"><b>Escáner continuo</b><span id="scanCount"></span><button class="sec" id="scanClose">Terminar</button></div>
-<div id="scanMsg">Encuadra la hoja entera con sus 4 esquinas negras</div></div>
+<div id="scanTop"><b data-t>Escáner continuo</b><span id="scanCount"></span><button data-t class="sec" id="scanClose">Terminar</button></div>
+<div id="scanMsg" data-t>Encuadra la hoja entera con sus 4 esquinas negras</div></div>
 
+<script src="textos.js"></script>
+<script src="idioma.js"></script>
 <script src="omr.js"></script>
 <script src="app.js"></script>
 </body>
