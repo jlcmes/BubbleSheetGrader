@@ -1,6 +1,6 @@
 # Tutorial: corregir un examen tipus test amb els fulls de bombolles
 
-*[Versión en castellano](TUTORIAL.md)*
+*[Versión en castellano](TUTORIAL.md) · [English version](TUTORIAL_en.md)*
 
 Guia per al professorat, en dues parts:
 

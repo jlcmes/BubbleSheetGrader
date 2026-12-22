@@ -1,6 +1,6 @@
 # Tutorial: corregir un examen tipo test con las hojas de burbujas
 
-*[Versió en valencià](TUTORIAL_va.md)*
+*[Versió en valencià](TUTORIAL_va.md) · [English version](TUTORIAL_en.md)*
 
 Guía para el profesorado, en dos partes:
 

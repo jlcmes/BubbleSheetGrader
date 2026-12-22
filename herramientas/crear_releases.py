@@ -4,6 +4,7 @@
 Genera en dist/ los ZIP de la release:
     CorrectorHojaBurbujas_Windows.zip, CorrectorHojaBurbujas_Linux.zip   (castellano y valenciano)
     BubbleSheetGrader_Windows.zip, BubbleSheetGrader_Linux.zip           (inglés)
+    Bubble_Sheets_English.zip                                            (solo las hojas en inglés + tutorial en inglés)
     Hojas_respuestas_PDF.zip                                             (todas las hojas, por idioma)
 
 Uso:  python3 herramientas/crear_releases.py
@@ -19,6 +20,7 @@ DIST = RAIZ / "dist"
 PROGRAMA = ["corrector_omr.py", "idioma.py", "textos_en.py", "requirements-corrector.txt",
             *sorted(p.name for p in RAIZ.glob("layout_omr_v*_*.json"))]
 TUTORIALES = ["Tutorial_corrector_OMR.pdf", "Tutorial_corrector_OMR_va.pdf"]
+TUTORIAL_EN = "Tutorial_bubble_sheet_grader_en.pdf"
 SISTEMAS = {
     ("Windows", "es"): ["Instalar_Windows.bat", "windows/instalar.ps1", "windows/desinstalar.ps1", "windows/corrector.ico"],
     ("Linux", "es"): ["Instalar_Linux.sh", "corregir.sh", "linux/instalar.sh", "linux/desinstalar.sh", "linux/corrector.png"],
@@ -39,7 +41,7 @@ def crear(sistema, lengua):
     nombre = "BubbleSheetGrader" if en else "CorrectorHojaBurbujas"
     base = f"{nombre}_v{VERSION}" + ("_Linux" if sistema == "Linux" else "")
     with zipfile.ZipFile(DIST / f"{nombre}_{sistema}.zip", "w") as z:
-        for f in PROGRAMA + SISTEMAS[sistema, lengua] + ([] if en else TUTORIALES):
+        for f in PROGRAMA + SISTEMAS[sistema, lengua] + ([TUTORIAL_EN] if en else TUTORIALES):
             poner(z, RAIZ / f, f"{base}/{f}")
         leeme = "README.txt" if en else "LEEME.txt"
         poner(z, RAIZ / sistema.lower() / leeme, f"{base}/{leeme}")
@@ -53,6 +55,10 @@ if __name__ == "__main__":
     DIST.mkdir(exist_ok=True)
     for s, l in SISTEMAS:
         crear(s, l)
+    with zipfile.ZipFile(DIST / "Bubble_Sheets_English.zip", "w") as z:
+        for f in sorted((RAIZ / "util" / "english").glob("*.pdf")) + [RAIZ / TUTORIAL_EN]:
+            poner(z, f, f"Bubble_Sheets_English/{f.name}")
+    print("Creado: dist/Bubble_Sheets_English.zip")
     with zipfile.ZipFile(DIST / "Hojas_respuestas_PDF.zip", "w") as z:
         for f in sorted((RAIZ / "util").glob("*/*.pdf")):
             poner(z, f, f"{f.parent.name}/{f.name}")

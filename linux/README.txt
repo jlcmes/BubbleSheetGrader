@@ -17,7 +17,9 @@ SHEETS: in the "Sheets to print" folder.
   - Students: the numbered sheets (ideally the one with their number on
     your class list).
 
-FULL INSTRUCTIONS (in English at the top):
+TUTORIAL: Tutorial_bubble_sheet_grader_en.pdf (in this folder)
+
+MORE INFORMATION:
   https://github.com/jlcmes/BubbleSheetGrader
 
 PHONE VERSION (nothing to install):

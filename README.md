@@ -21,7 +21,7 @@
 
 ### How to use it
 
-1. **Print the sheets** (A4; printing with "fit to page" is fine)
+1. **Print the sheets** (A4; printing with "fit to page" is fine). Get them all in one file: **[Bubble_Sheets_English.zip](https://github.com/jlcmes/BubbleSheetGrader/releases/latest/download/Bubble_Sheets_English.zip)**, which also includes the tutorial in PDF. Or open them one by one:
    - For **the answer key** (your correct answers): the sheet **without a number** → [Answer_sheet_80_ABCD.pdf](util/english/Answer_sheet_80_ABCD.pdf)
    - For **the students**: the **numbered** sheets → [Numbered_sheets_ABCD_001-030.pdf](util/english/Numbered_sheets_ABCD_001-030.pdf) (one per student: ideally the one with **their number on your class list**, so the Excel file comes out in the same order as your list)
    - 5 options? Use [Answer_sheet_80_ABCDE.pdf](util/english/Answer_sheet_80_ABCDE.pdf) and [Numbered_sheets_ABCDE_001-030.pdf](util/english/Numbered_sheets_ABCDE_001-030.pdf).
@@ -29,7 +29,7 @@
 3. **Open the grader on your phone:** scan the QR code above. Tap **Continuous scanner**, point the camera at the answer key, and then place the tests one after another: each sheet is read automatically and you see its grade.
 4. **Download the Excel file** with all the grades. If you paste your class list in "More options", it will include the names.
 
-The illustrated tutorial is available in [Spanish](TUTORIAL.md) and [Valencian](TUTORIAL_va.md) for now.
+📘 **Step-by-step tutorial with pictures:** [read it here](TUTORIAL_en.md) or [download it as a PDF](Tutorial_bubble_sheet_grader_en.pdf).
 
 ### Would you rather grade on a computer?
 
@@ -153,6 +153,7 @@ Un exemple complet amb captures, de principi a fi: **[llegir el tutorial](TUTORI
 | Archivo | Qué es |
 |---|---|
 | `util/castellano/`, `util/valencia/`, `util/english/` | Hojas de respuestas en PDF, por idioma: sin numerar (para la clave) y packs de 30 numeradas, con 4 (A–D) y 5 opciones (A–E) |
+| `TUTORIAL_en.md`, `Tutorial_bubble_sheet_grader_en.pdf` | English tutorial (the PDF is built with `herramientas/crear_pdf_tutorial_en.py`) |
 | `docs/` | Versión web (se publica con GitHub Pages). Un solo código en español; las traducciones están en `docs/textos.js` y `node pruebas/idiomas.mjs` avisa si falta alguna |
 | `corrector_omr.py` | Corrector de escritorio (ventana en el navegador o consola) |
 | `idioma.py`, `textos_en.py` | Idioma del corrector de escritorio y sus textos en inglés (`python3 pruebas/test_escritorio.py` avisa si falta alguno) |
