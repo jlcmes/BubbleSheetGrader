@@ -1,0 +1,23 @@
+CORRECTOR HOJA DE BURBUJAS v1.7 - LliureX / Ubuntu / Linux
+==========================================================
+
+INSTALAR (una sola vez, sin contraseña de administrador):
+  1. Abre Instalar_Linux.sh con doble clic (si pregunta, "Ejecutar").
+     Si se abre como texto: abre una terminal en esta carpeta y escribe
+         sh Instalar_Linux.sh
+  2. La primera vez prepara sus componentes: tarda unos minutos y
+     necesita internet.
+  3. Abre el corrector desde el menú (Educación) o con el icono
+     "Corrector Hoja de Burbujas" del Escritorio.
+
+SIN INSTALAR: en una terminal en esta carpeta, escribe  sh corregir.sh
+
+HOJAS: en la carpeta "Hojas para imprimir" (castellano y valenciano).
+  - Clave (tus respuestas): la hoja SIN número.
+  - Alumnado: las hojas numeradas (mejor la de su número de lista).
+
+GUÍA COMPLETA: Tutorial_corrector_OMR.pdf (castellano)
+               Tutorial_corrector_OMR_va.pdf (valencià)
+
+VERSIÓN DEL MÓVIL (sin instalar nada):
+  https://jlcmes.github.io/HojasTestBurbujas/

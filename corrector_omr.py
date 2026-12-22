@@ -36,25 +36,26 @@ import zipfile
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
+from idioma import T, traducir_pagina
+
 try:
     import cv2
     import numpy as np
     cv2.aruco.ArucoDetector                             # OpenCV >= 4.7
 except (ImportError, AttributeError) as _e:             # mensaje claro en vez de un error en inglés
-    print("\nFalta un componente del corrector o es demasiado antiguo (" + str(_e) + ").\n"
-          "  En Windows: vuelve a ejecutar Instalar_Windows.bat.\n"
-          "  En LliureX/Linux: python3 -m pip install --user -U -r requirements-corrector.txt\n",
+    print(T("\nFalta un componente del corrector o es demasiado antiguo (") + str(_e) + T(").\n  En Windows: vuelve a ejecutar Instalar_Windows.bat.\n  En LliureX/Linux: "
+                                                                                       "python3 -m pip install --user -U -r requirements-corrector.txt\n"),
           file=sys.stderr if sys.stderr else None)
     if sys.stdin and sys.stdin.isatty():
-        input("Pulsa Enter para salir.")
+        input(T("Pulsa Enter para salir."))
     sys.exit(1)
 
-VERSION = "1.6"                             # versión del programa (lee las hojas v1.1 y v1.2)
+VERSION = "1.7"                             # versión del programa (lee las hojas v1.1 y v1.2)
 HERE = Path(__file__).resolve().parent
 PPM = 10                                    # píxeles por mm de la hoja enderezada
 IMG_EXT = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".bmp", ".webp"}
 ALL_EXT = IMG_EXT | {".pdf"}
-FORMATO_NO = "formato no admitido (usa fotos JPG/PNG o PDF; las fotos HEIC del iPhone no valen)"
+FORMATO_NO = T("formato no admitido (usa fotos JPG/PNG o PDF; las fotos HEIC del iPhone no valen)")
 MODELS = "ABCD"
 
 FILL_ON = 0.45                              # fracción de tinta para considerar marcada
@@ -81,8 +82,8 @@ def load_pages(path):
             try:
                 import fitz as pymupdf
             except ImportError:
-                raise ImportError("falta el componente PyMuPDF para leer PDF (vuelve a ejecutar el instalador "
-                                  "o: pip install pymupdf)") from None
+                raise ImportError(T("falta el componente PyMuPDF para leer PDF (vuelve a ejecutar el instalador o: "
+                                    "pip install pymupdf)")) from None
         pages = []
         with pymupdf.open(path) as doc:
             for i, page in enumerate(doc):
@@ -93,7 +94,7 @@ def load_pages(path):
     if ext in IMG_EXT:
         img = cv2.imdecode(np.fromfile(str(path), dtype=np.uint8), cv2.IMREAD_GRAYSCALE)
         if img is None:
-            raise ValueError("no se puede abrir la imagen")
+            raise ValueError(T("no se puede abrir la imagen"))
         return [(path.name, img)]
     return []
 
@@ -105,14 +106,14 @@ def expand_inputs(items, log=None):
         p = Path(it)
         if p.is_dir():
             found = sorted(f for f in p.rglob("*") if f.suffix.lower() in ALL_EXT    # sin las imágenes de
-                           and not any(d.endswith("_revision") for d in f.relative_to(p).parts[:-1]))  # revisión
+                           and not any(d.endswith(("_revision", "_review")) for d in f.relative_to(p).parts[:-1]))  # revisión
             if not found and log:
-                log(f"  Aviso: en la carpeta {p} no hay fotos ni PDF.")
+                log(T("  Aviso: en la carpeta {} no hay fotos ni PDF.", p))
             files += found
         elif p.exists() and p.suffix.lower() in ALL_EXT:
             files.append(p)
         elif log:
-            log(f"  Aviso: no encuentro {p}." if not p.exists() else f"  Aviso: {p.name}: {FORMATO_NO}.")
+            log(T("  Aviso: no encuentro {}.", p) if not p.exists() else T("  Aviso: {}: {}.", p.name, FORMATO_NO))
     return files
 
 
@@ -151,7 +152,7 @@ class SheetReader:
         if not self.layouts:
             self.layouts = dict(self.layouts12)
         if not self.layouts:
-            raise FileNotFoundError("No se encuentran los archivos layout_omr_v*.json junto al corrector")
+            raise FileNotFoundError(T("No se encuentran los archivos layout_omr_v*.json junto al corrector"))
         base = next(iter(self.layouts.values()))
         self.base = base
         self.W, self.H = int(base["page_mm"][0] * PPM), int(base["page_mm"][1] * PPM)
@@ -251,7 +252,7 @@ class SheetReader:
     def rectify(self, gray):
         found = self.detect_markers(gray)
         if not found:
-            return None, "no se encuentran las marcas de las esquinas"
+            return None, T("no se encuentran las marcas de las esquinas")
         warn = ""
         if len(found) >= 3:
             # homografía con las 4 esquinas de cada marca: con 3 marcas sigue corrigiendo la perspectiva
@@ -260,15 +261,15 @@ class SheetReader:
             dst = np.float32([p for k in ks for p in self.marker_mm(k)]) * PPM
             Mx, _ = cv2.findHomography(src, dst, 0)
             if len(found) == 3:
-                warn = "falta una marca de esquina (leída con las otras tres)"
+                warn = T("falta una marca de esquina (leída con las otras tres)")
         else:
             r = self.rectify_timing(gray, found)
             if r is None:
-                return None, f"solo se ven {len(found)} de las 4 marcas de las esquinas: saca la hoja entera en la foto"
+                return None, T("solo se ven {} de las 4 marcas de las esquinas: saca la hoja entera en la foto", len(found))
             Mx, n = r
-            warn = f"faltan {4 - len(found)} marcas de esquina (leída con las marcas de los lados): revisa la lectura"
+            warn = T("faltan {} marcas de esquina (leída con las marcas de los lados): revisa la lectura", 4 - len(found))
         if Mx is None:
-            return None, "no se puede enderezar la hoja"
+            return None, T("no se puede enderezar la hoja")
         rect = cv2.warpPerspective(gray, Mx, (self.W, self.H), flags=cv2.INTER_AREA, borderValue=255)
         self._geom = (np.linalg.inv(Mx), gray.shape)
         return rect, warn
@@ -517,7 +518,7 @@ class SheetReader:
         dark = self.dark_map(rect)
         res = {"error": "", "avisos": [warn] if warn else [], "rect": rect}
         if bw_scan(rect):
-            res["avisos"].append("escaneo en blanco y negro: las marcas flojas pueden perderse (escanea en gris)")
+            res["avisos"].append(T("escaneo en blanco y negro: las marcas flojas pueden perderse (escanea en gris)"))
         v12 = self.is_v12(rect)
         if v12:                                    # hoja v1.2: sin QR, nº en código de barras en la cabecera
             nc12 = next(iter(self.layouts12.values()))["num_code"]
@@ -530,7 +531,7 @@ class SheetReader:
         if res["hoja"] is None and code_n:
             res["hoja"] = code_n
         elif res["hoja"] and code_n and code_n != res["hoja"]:
-            res["avisos"].append(f"el QR dice hoja {res['hoja']} y el código de bloques {code_n}: comprueba el nº")
+            res["avisos"].append(T("el QR dice hoja {} y el código de bloques {}: comprueba el nº", res['hoja'], code_n))
         # ¿hay un QR impreso (aunque no se pueda leer)? Las hojas sin numerar tienen esa zona en blanco
         qx, qy = 105 * PPM, 282 * PPM
         zone = rect[int(qy - 6 * PPM):int(qy + 6 * PPM), int(qx - 6 * PPM):int(qx + 6 * PPM)]
@@ -540,7 +541,7 @@ class SheetReader:
         else:
             res["tiene_qr"] = (bool(zone.size) and float((zone < 0.6 * paper).mean()) > 0.15) or bool(code_n)
         if res["tiene_qr"] and res["hoja"] is None:
-            res["avisos"].append("código de barras no leído" if v12 else "QR no leído")
+            res["avisos"].append(T("código de barras no leído") if v12 else T("QR no leído"))
         nopts = qr_n if qr_n in self.layouts else self.choose_layout(dark)
         L = (self.layouts12 if v12 and nopts in self.layouts12 else self.layouts)[nopts]
         res["opciones"], res["layout"] = nopts, L
@@ -549,7 +550,7 @@ class SheetReader:
         res["desp"] = {k: (v[0] / PPM, v[1] / PPM) for k, v in off.items()}       # mm
         big = [q for q, v in off.items() if isinstance(q, int) and max(abs(v[0]), abs(v[1])) >= ALIGN_R - 2]
         if len(big) >= 3:
-            res["avisos"].append("hoja muy curvada o deformada: revisa la lectura")
+            res["avisos"].append(T("hoja muy curvada o deformada: revisa la lectura"))
 
         def at(p, k):
             return p[0] + off[k][0] / PPM, p[1] + off[k][1] / PPM
@@ -558,7 +559,7 @@ class SheetReader:
         marked = [m for m, p in L["model"].items() if self.fill(dark, *at(p, "modelo"), mw, mh) >= FILL_ON]
         res["modelo"] = marked[0] if len(marked) == 1 else ("" if not marked else "?")
         if len(marked) > 1:
-            res["avisos"].append("varios modelos marcados")
+            res["avisos"].append(T("varios modelos marcados"))
 
         for key, fld in L["fields"].items():
             gw, gh = fld["size"]
@@ -568,9 +569,9 @@ class SheetReader:
                 digits += str(on[0]) if len(on) == 1 else ("_" if not on else "?")
             res[key] = "" if set(digits) == {"_"} else digits
             if "?" in digits:
-                res["avisos"].append(f"{key.upper()}: columna con varias marcas")
+                res["avisos"].append(T("{}: columna con varias marcas", key.upper()))
             elif key == "nia" and res[key] and "_" in digits:
-                res["avisos"].append("NIA: faltan cifras")
+                res["avisos"].append(T("NIA: faltan cifras"))
 
         bw, bh = L["bubble_size"]
         answers, marks, doubts = {}, {}, {}
@@ -586,15 +587,15 @@ class SheetReader:
             qi = int(q)
             answers[qi] = "".join(chosen)
             marks[qi] = (chosen, crossed, doubt)
-            note = ([f"tachada {''.join(crossed)}"] if crossed else []) + \
-                   ([f"marca dudosa {''.join(doubt)}"] if doubt else [])
+            note = ([T("tachada {}", ''.join(crossed))] if crossed else []) + \
+                   ([T("marca dudosa {}", ''.join(doubt))] if doubt else [])
             if note:
                 doubts[qi] = ", ".join(note)
         res.update(respuestas=answers, marcas=marks, dudas=doubts)
         fuera = self.outside_photo(L, off)
         if fuera:
             res["fuera"] = fuera
-            res["avisos"].append(f"preguntas {fmt_ranges(fuera)} fuera de la foto: no se han podido leer")
+            res["avisos"].append(T("preguntas {} fuera de la foto: no se han podido leer", fmt_ranges(fuera)))
         return res
 
     def review_image(self, res, key=None):
@@ -602,7 +603,7 @@ class SheetReader:
         img = cv2.cvtColor(res["rect"], cv2.COLOR_GRAY2BGR)
         x, y, w, h = L["anon_rect"]
         cv2.rectangle(img, (int(x * PPM), int(y * PPM)), (int((x + w) * PPM), int((y + h) * PPM)), (200, 200, 200), -1)
-        cv2.putText(img, "DATOS PERSONALES OCULTOS", (int((x + 40) * PPM), int((y + h / 2) * PPM)),
+        cv2.putText(img, T("DATOS PERSONALES OCULTOS"), (int((x + 40) * PPM), int((y + h / 2) * PPM)),
                     cv2.FONT_HERSHEY_SIMPLEX, 2.0, (90, 90, 90), 4)
         bw, bh = L["bubble_size"]
         for q, opts in L["answers"].items():
@@ -633,7 +634,7 @@ def read_key(reader, path):
     try:
         pages = load_pages(path)
     except Exception as e:                                  # noqa: BLE001
-        info["error"] = f"no se puede abrir: {e}"
+        info["error"] = T("no se puede abrir: {}", e)
         return info
     if not pages:
         info["error"] = FORMATO_NO
@@ -651,7 +652,7 @@ def _key_info(reader, info, img):
     info["opciones"] = res["opciones"]
     info["tiene_qr"] = res.get("tiene_qr", False)
     if not info["clave"]:
-        info["error"] = "no hay ninguna respuesta marcada"
+        info["error"] = T("no hay ninguna respuesta marcada")
     return info
 
 
@@ -679,7 +680,7 @@ def build_keys(key_infos):
     """{modelo: clave}. Con una sola clave se usa para todos ('U')."""
     good = [k for k in key_infos if not k["error"]]
     if not good:
-        raise ValueError("No hay ninguna clave válida")
+        raise ValueError(T("No hay ninguna clave válida"))
     if len(good) == 1:
         keys = Keys(U=good[0]["clave"])
         keys.modelo_unico = good[0]["modelo"] if good[0]["modelo"] in MODELS else ""
@@ -688,18 +689,18 @@ def build_keys(key_infos):
     for k in good:
         m = k["modelo"]
         if m not in MODELS:
-            raise ValueError(f"Hay {len(good)} claves y la de {k['archivo']} no tiene marcado el MODELO (A, B, C o D): "
-                             f"elígelo en la lista o quita las claves que sobran")
+            raise ValueError(T("Hay {} claves y la de {} no tiene marcado el MODELO (A, B, C o D): elígelo en "
+                               "la lista o quita las claves que sobran", len(good), k['archivo']))
         if m in keys:
-            raise ValueError(f"Hay dos claves del modelo {m} ({names[m]} y {k['archivo']}): quita una. "
-                             f"Si la clave va mezclada con los exámenes, usa el modo «Todo junto»")
+            raise ValueError(T("Hay dos claves del modelo {} ({} y {}): quita una. Si la clave va mezclada con "
+                               "los exámenes, usa el modo «Todo junto»", m, names[m], k['archivo']))
         keys[m], names[m] = k["clave"], k["archivo"]
     return keys
 
 
-PENALTIES = [("nada", 0.0, "No resta"), ("1", 1.0, "1 fallo resta 1 acierto"),
-             ("1/2", 1 / 2, "1 fallo resta medio acierto"), ("1/3", 1 / 3, "1 fallo resta un tercio"),
-             ("1/4", 1 / 4, "1 fallo resta un cuarto")]
+PENALTIES = [(T("nada"), 0.0, T("No resta")), ("1", 1.0, T("1 fallo resta 1 acierto")),
+             ("1/2", 1 / 2, T("1 fallo resta medio acierto")), ("1/3", 1 / 3, T("1 fallo resta un tercio")),
+             ("1/4", 1 / 4, T("1 fallo resta un cuarto"))]
 
 
 def parse_penalty(text):
@@ -717,11 +718,10 @@ def parse_penalty(text):
         else:
             v = float(t)
     except (ValueError, ZeroDivisionError):
-        raise ValueError(f"No entiendo la penalización «{raw}». Escribe un número como 0,25 o una "
-                         f"fracción como 1/3.") from None
+        raise ValueError(T("No entiendo la penalización «{}». Escribe un número como 0,25 o una fracción como 1/3.", raw)) from None
     if not 0 <= v <= 1:
-        raise ValueError(f"La penalización «{raw}» no es razonable: cada fallo puede restar entre 0 y 1 acierto "
-                         f"(por ejemplo 0,25 o 1/3).")
+        raise ValueError(T("La penalización «{}» no es razonable: cada fallo puede restar entre 0 y 1 "
+                           "acierto (por ejemplo 0,25 o 1/3).", raw))
     return v
 
 
@@ -729,7 +729,7 @@ def penalty_label(p):
     for code, v, label in PENALTIES:
         if abs(p - v) < 1e-9:
             return f"{label} ({code})"
-    return f"cada fallo resta {round(p, 4)}"
+    return T("cada fallo resta {}", round(p, 4))
 
 
 NUM_CODE = {"x0": 23.5, "y": 281.5, "pitch": 4.3, "w": 3.4, "h": 6.0, "n": 16}
@@ -765,14 +765,14 @@ def bw_scan(rect):
     return dark / s.size < 0.2 and mid < 0.3 * dark
 
 
-ROUNDING = [(0.01, "sin redondear (2 decimales)"), (0.1, "a 1 decimal"), (0.25, "a cuartos (0,25)"),
-            (0.5, "a medios puntos (0,5)"), (1.0, "a enteros")]
+ROUNDING = [(0.01, T("sin redondear (2 decimales)")), (0.1, T("a 1 decimal")), (0.25, T("a cuartos (0,25)")),
+            (0.5, T("a medios puntos (0,5)")), (1.0, T("a enteros"))]
 
 
-VARIAS = {"exactas": "hay que marcarlas todas (si marca solo parte, es fallo y resta)",
-          "cualquiera": "si marca solo parte, cuenta como acierto",
-          "proporcional": "si marca solo parte, suma la parte proporcional (sin restar)",
-          "neutra": "si marca solo parte, ni suma ni resta"}
+VARIAS = {"exactas": T("hay que marcarlas todas (si marca solo parte, es fallo y resta)"),
+          "cualquiera": T("si marca solo parte, cuenta como acierto"),
+          "proporcional": T("si marca solo parte, suma la parte proporcional (sin restar)"),
+          "neutra": T("si marca solo parte, ni suma ni resta")}
 
 
 class Opciones:
@@ -788,9 +788,8 @@ class Opciones:
             self.lista.pop()
 
     def describe(self):
-        r = dict(ROUNDING).get(self.paso, f"a múltiplos de {self.paso:g}")
-        return (f"Penalización: {penalty_label(self.penalty)} · nota sobre {self.sobre:g} · redondeo {r} · "
-                f"varias correctas: {VARIAS[self.varias]}")
+        r = dict(ROUNDING).get(self.paso, T("a múltiplos de {}", format(self.paso, 'g')))
+        return (T("Penalización: {} · nota sobre {} · redondeo {} · varias correctas: {}", penalty_label(self.penalty), format(self.sobre, 'g'), r, VARIAS[self.varias]))
 
 
 def as_opts(p):
@@ -860,14 +859,14 @@ def read_all(reader, files, log=print, progress=None):
                 pages.append((name, None))
             pages += got
         except Exception as e:                              # noqa: BLE001
-            bad[name] = str(e) if isinstance(e, ImportError) else "archivo dañado o ilegible"
+            bad[name] = str(e) if isinstance(e, ImportError) else T("archivo dañado o ilegible")
             pages.append((name, None))
-            log(f"  {name}: no se puede abrir ({e})")
+            log(T("  {}: no se puede abrir ({})", name, e))
     items = []
     for i, (label, img) in enumerate(pages, 1):
         if progress:
             progress(i, len(pages))
-        res = {"error": bad.get(label, "archivo ilegible")} if img is None else reader.read(img)
+        res = {"error": bad.get(label, T("archivo ilegible"))} if img is None else reader.read(img)
         items.append({"etiqueta": label, "res": res})
     return items
 
@@ -879,7 +878,7 @@ def split_keys(items):
         r = it["res"]
         if not r.get("error") and not r.get("tiene_qr"):
             if r.get("nia"):                     # una clave no lleva NIA: es un examen en una hoja sin número
-                r["avisos"].append("hoja sin número con NIA: se corrige como examen (¿hoja de clave fotocopiada?)")
+                r["avisos"].append(T("hoja sin número con NIA: se corrige como examen (¿hoja de clave fotocopiada?)"))
                 students.append(it)
             else:
                 keys.append(it)
@@ -891,7 +890,7 @@ def split_keys(items):
         clave = {q: a for q, a in r["respuestas"].items() if a}
         infos.append({"archivo": it["etiqueta"], "modelo": r["modelo"] if r["modelo"] in MODELS else "",
                       "clave": clave, "opciones": r["opciones"],
-                      "error": "" if clave else "hoja sin número y sin respuestas"})
+                      "error": "" if clave else T("hoja sin número y sin respuestas")})
     return infos, students
 
 
@@ -900,7 +899,7 @@ def grade_items(reader, items, keys, penalty=0.0, rev_dir=None, log=print):
     rows = []
     seen = {}
     models = sorted({it["res"].get("modelo") for it in items if not it["res"].get("error")} & set(MODELS) - {""})
-    varios = " y ".join(models) if single and not getattr(keys, "modelo_unico", "") and len(models) > 1 else ""
+    varios = T(" y ").join(models) if single and not getattr(keys, "modelo_unico", "") and len(models) > 1 else ""
     for it in items:                                     # nº de hoja repetido (escaneada dos veces...)
         h = it["res"].get("hoja") if not it["res"].get("error") else None
         if h:
@@ -919,30 +918,29 @@ def grade_items(reader, items, keys, penalty=0.0, rev_dir=None, log=print):
         row["respuestas"], row["dudas"] = res["respuestas"], res["dudas"]
         row["revisar"] += res["avisos"]
         if row["hoja"] and seen.get(row["hoja"], 0) > 1:
-            row["revisar"].append(f"la hoja nº {row['hoja']} aparece {seen[row['hoja']]} veces")
+            row["revisar"].append(T("la hoja nº {} aparece {} veces", row['hoja'], seen[row['hoja']]))
         key = keys["U"] if single else keys.get(res["modelo"])
         if key is None:
-            row["revisar"].append("modelo sin marcar" if res["modelo"] in ("", "?")
-                                  else f"no hay clave del modelo {res['modelo']}")
+            row["revisar"].append(T("modelo sin marcar") if res["modelo"] in ("", "?")
+                                  else T("no hay clave del modelo {}", res['modelo']))
         else:
             ok, bad, blank, score, detail = grade(res["respuestas"], key, penalty)
             row.update(aciertos=ok, fallos=bad, blanco=blank, nota=score, detalle=detail)
             mu = getattr(keys, "modelo_unico", "")
             if single and mu and res["modelo"] in MODELS and res["modelo"] != mu:
-                row["revisar"].append(f"modelo {res['modelo']}, pero solo hay clave del modelo {mu}")
+                row["revisar"].append(T("modelo {}, pero solo hay clave del modelo {}", res['modelo'], mu))
             if ok + bad == 0:
                 row["en_blanco"] = True
-                row["revisar"].append("hoja en blanco (¿no presentado?)")
+                row["revisar"].append(T("hoja en blanco (¿no presentado?)"))
             if varios and res["modelo"] in MODELS and res["modelo"]:
-                row["revisar"].append(f"hay hojas de los modelos {varios}, pero una sola clave sin modelo: "
-                                      f"¿falta alguna clave?")
+                row["revisar"].append(T("hay hojas de los modelos {}, pero una sola clave sin modelo: ¿falta alguna clave?", varios))
             multi = [q for q in key if len(key[q]) == 1 and len(res["respuestas"].get(q, "")) > 1]
             if multi:
-                row["revisar"].append("varias marcas en " + ", ".join(map(str, multi)))
+                row["revisar"].append(T("varias marcas en ") + ", ".join(map(str, multi)))
         if res["dudas"]:
-            row["revisar"].append("ver preguntas " + ", ".join(map(str, sorted(res["dudas"]))))
+            row["revisar"].append(T("ver preguntas ") + ", ".join(map(str, sorted(res["dudas"]))))
         if rev_dir:
-            name = f"hoja_{row['hoja']:03d}" if row["hoja"] else f"sin_numero_{i:03d}"
+            name = T("hoja_{}", format(row['hoja'], "03d")) if row["hoja"] else T("sin_numero_{}", format(i, "03d"))
             if row["hoja"] and seen.get(row["hoja"], 0) > 1:
                 name += f"_{i:03d}"                     # que una no machaque a la otra
             # imencode + tofile: cv2.imwrite falla sin avisar en Windows si la ruta lleva tildes o ñ (C:\Users\José)
@@ -950,7 +948,7 @@ def grade_items(reader, items, keys, penalty=0.0, rev_dir=None, log=print):
             if ok_:
                 buf.tofile(str(Path(rev_dir) / f"{name}.jpg"))
         rows.append(row)
-        log(f"  {label}: hoja {row['hoja'] or '-'} · modelo {row['modelo'] or '-'} · nota {row['nota']}")
+        log(T("  {}: hoja {} · modelo {} · nota {}", label, row['hoja'] or '-', row['modelo'] or '-', row['nota']))
     return rows
 
 
@@ -959,8 +957,7 @@ def correct(reader, keys, student_files, penalty=0.0, rev_dir=None, log=print, p
 
 
 def describe_keys(infos):
-    return [f"{k['archivo']}: " + (k["error"] or f"modelo {k['modelo'] or '(sin marcar)'}, "
-                                                f"{len(k['clave'])} preguntas, {k['opciones']} opciones")
+    return [f"{k['archivo']}: " + (k["error"] or T("modelo {}, {} preguntas, {} opciones", k['modelo'] or '(sin marcar)', len(k['clave']), k['opciones']))
             for k in infos]
 
 
@@ -973,9 +970,9 @@ def write_excel(path, rows, keys, penalty):
     nq = max((max(k) for k in keys.values() if k), default=80)
     wb = Workbook()
     ws = wb.active
-    ws.title = "Resultados"
-    head = ["Nº hoja", "Alumno/a", "Modelo", "NIA", "Código examen", "Aciertos", "Fallos", "En blanco",
-            "Nota", "Revisar", "Archivo"] + [f"P{q}" for q in range(1, nq + 1)]
+    ws.title = T("Resultados")
+    head = [T("Nº hoja"), T("Alumno/a"), T("Modelo"), T("NIA"), T("Código examen"), T("Aciertos"), T("Fallos"), T("En blanco"),
+            T("Nota"), T("Revisar"), T("Archivo")] + [T("P{}", q) for q in range(1, nq + 1)]
     ws.append(head)
     bold, hfill = Font(bold=True, color="FFFFFF"), PatternFill("solid", fgColor="222222")
     for c in ws[1]:
@@ -996,7 +993,7 @@ def write_excel(path, rows, keys, penalty):
         for h in range(start, end + 1):
             if h not in nums:
                 rows.append({"archivo": "", "hoja": h, "modelo": "", "nia": "", "codigo": "", "aciertos": None,
-                             "fallos": None, "blanco": None, "nota": None, "revisar": ["No presentado"],
+                             "fallos": None, "blanco": None, "nota": None, "revisar": [T("No presentado")],
                              "respuestas": {}, "detalle": {}, "dudas": {}, "falta": True})
     for r in sorted(rows, key=lambda r: (r["hoja"] is None, r["hoja"] or 0, r["archivo"])):
         name = o.lista[r["hoja"] - offset - 1] if r["hoja"] and 0 < r["hoja"] - offset <= len(o.lista) else ""
@@ -1035,31 +1032,31 @@ def write_excel(path, rows, keys, penalty):
     ws.page_setup.fitToWidth, ws.page_setup.fitToHeight = 1, 0
     ws.sheet_properties.pageSetUpPr.fitToPage = True
 
-    ks = wb.create_sheet("Claves")
-    ks.append(["Modelo", "Nº preguntas"] + [f"P{q}" for q in range(1, nq + 1)])
+    ks = wb.create_sheet(T("Claves"))
+    ks.append([T("Modelo"), T("Nº preguntas")] + [T("P{}", q) for q in range(1, nq + 1)])
     for c in ks[1]:
         c.font, c.fill = bold, hfill
     for m, k in sorted(keys.items()):
-        ks.append(["Único" if m == "U" else m, len(k)] + [k.get(q, "") for q in range(1, nq + 1)])
+        ks.append([T("Único") if m == "U" else m, len(k)] + [k.get(q, "") for q in range(1, nq + 1)])
 
-    info = wb.create_sheet("Leyenda")
+    info = wb.create_sheet(T("Leyenda"))
     for line in [
-        ["Nota", f"(aciertos − penalización × fallos) / nº de preguntas de la clave × {o.sobre:g} (mínimo 0), "
-                 f"redondeada {dict(ROUNDING).get(o.paso, f'a múltiplos de {o.paso:g}')}"],
-        ["Penalización", penalty_label(o.penalty)],
-        ["Verde", "respuesta correcta"], ["Rojo", "respuesta incorrecta"], ["Gris", "en blanco"],
-        ["Azul", "solo parte de las correctas (según la opción elegida)"],
-        ["Amarillo", "revisar a mano: marca dudosa, tachadura o aviso"],
-        ["Alumno/a", "sale de la lista de clase (línea 1 = hoja 1); si no la pusiste, rellénala tú"],
-        ["Tachadas", "una burbuja rellena con una X grande encima no cuenta"],
-        ["Varias correctas", "marcarlas todas es acierto; marcar alguna incorrecta es fallo; " + VARIAS[o.varias]],
-        ["No presentado", "nº de hoja que falta entre los leídos: se deja la fila para que la lista no se descuadre"],
-        ["Hoja en blanco", "sin ninguna respuesta: nota 0, avisada para que compruebes si el alumno/a no se presentó"],
-        ["Versión", f"corrector OMR v{VERSION}"],
+        [T("Nota"), T("(aciertos − penalización × fallos) / nº de preguntas de la clave × {} (mínimo "
+                   "0), redondeada {}", format(o.sobre, 'g'), dict(ROUNDING).get(o.paso, T("a múltiplos de {}", format(o.paso, "g"))))],
+        [T("Penalización"), penalty_label(o.penalty)],
+        [T("Verde"), T("respuesta correcta")], [T("Rojo"), T("respuesta incorrecta")], [T("Gris"), T("en blanco")],
+        [T("Azul"), T("solo parte de las correctas (según la opción elegida)")],
+        [T("Amarillo"), T("revisar a mano: marca dudosa, tachadura o aviso")],
+        [T("Alumno/a"), T("sale de la lista de clase (línea 1 = hoja 1); si no la pusiste, rellénala tú")],
+        [T("Tachadas"), T("una burbuja rellena con una X grande encima no cuenta")],
+        [T("Varias correctas"), T("marcarlas todas es acierto; marcar alguna incorrecta es fallo; ") + VARIAS[o.varias]],
+        [T("No presentado"), T("nº de hoja que falta entre los leídos: se deja la fila para que la lista no se descuadre")],
+        [T("Hoja en blanco"), T("sin ninguna respuesta: nota 0, avisada para que compruebes si el alumno/a no se presentó")],
+        [T("Versión"), T("corrector OMR v{}", VERSION)],
     ]:
         info.append(line)
     for row in info.iter_rows(min_col=1, max_col=1):
-        c = {"Verde": "C6EFCE", "Rojo": "FFC7CE", "Gris": "EDEDED", "Azul": "DDEBF7", "Amarillo": "FFEB9C"}.get(row[0].value)
+        c = {T("Verde"): "C6EFCE", T("Rojo"): "FFC7CE", T("Gris"): "EDEDED", T("Azul"): "DDEBF7", T("Amarillo"): "FFEB9C"}.get(row[0].value)
         if c:
             row[0].fill = PatternFill("solid", fgColor=c)
         row[0].font = Font(bold=True)
@@ -1072,7 +1069,7 @@ def output_path(out):
     """Admite una carpeta o un nombre sin extensión como destino del Excel."""
     out = Path(out).expanduser()
     if out.is_dir():
-        return out / "resultados_test.xlsx"
+        return out / T("resultados_test.xlsx")
     if out.suffix.lower() != ".xlsx":
         out = out.with_name(out.name + ".xlsx")
     return out
@@ -1087,14 +1084,14 @@ def save_excel(out_xlsx, rows, keys, penalty, log=print):
             write_excel(dest, rows, keys, penalty)
         except PermissionError:
             if n == 0:
-                log(f"\nAviso: no puedo escribir {out_xlsx.name}: seguramente está abierto en Excel "
-                    f"o la carpeta es de solo lectura. Pruebo con otro nombre…")
+                log(T("\nAviso: no puedo escribir {}: seguramente está abierto en Excel o la carpeta "
+                      "es de solo lectura. Pruebo con otro nombre…", out_xlsx.name))
             if not os.access(out_xlsx.parent, os.W_OK):
                 break
             continue
         return dest
-    raise PermissionError(f"No puedo guardar el Excel en {out_xlsx.parent}. Ciérralo si está abierto en Excel "
-                          f"o elige otra carpeta (por ejemplo, Documentos).")
+    raise PermissionError(T("No puedo guardar el Excel en {}. Ciérralo si está abierto en Excel o elige otra "
+                            "carpeta (por ejemplo, Documentos).", out_xlsx.parent))
 
 
 def run_batch(key_files, student_files, out_xlsx, penalty=0.0, log=print, mixed=False):
@@ -1102,28 +1099,27 @@ def run_batch(key_files, student_files, out_xlsx, penalty=0.0, log=print, mixed=
     reader = SheetReader()
     out_xlsx = output_path(out_xlsx)
     if not mixed and not key_files:
-        raise ValueError("No hay ninguna hoja clave (foto o PDF) que se pueda usar.")
+        raise ValueError(T("No hay ninguna hoja clave (foto o PDF) que se pueda usar."))
     if not student_files and not key_files:
-        raise ValueError("No hay ningún examen (foto o PDF) que corregir.")
+        raise ValueError(T("No hay ningún examen (foto o PDF) que corregir."))
     if not student_files:
-        raise ValueError("No hay ningún examen de alumno (foto o PDF) que corregir.")
-    rev_dir = out_xlsx.with_name(out_xlsx.stem + "_revision")
+        raise ValueError(T("No hay ningún examen de alumno (foto o PDF) que corregir."))
+    rev_dir = out_xlsx.with_name(out_xlsx.stem + T("_revision"))
     try:
         rev_dir.mkdir(parents=True, exist_ok=True)
     except OSError:
-        raise PermissionError(f"No puedo crear la carpeta {rev_dir}. Elige otra carpeta para el Excel "
-                              f"(por ejemplo, Documentos).") from None
+        raise PermissionError(T("No puedo crear la carpeta {}. Elige otra carpeta para el Excel (por ejemplo, Documentos).", rev_dir)) from None
     if mixed:
-        log("Leyendo todas las hojas…")
+        log(T("Leyendo todas las hojas…"))
         items = read_all(reader, list(key_files) + list(student_files), log)
         infos, items = split_keys(items)
         if not infos:
-            raise ValueError("No hay ninguna hoja sin número: no encuentro la clave")
+            raise ValueError(T("No hay ninguna hoja sin número: no encuentro la clave"))
     else:
         infos = [i for k in key_files for i in read_keys(reader, k)]
         items = None
     for line in describe_keys(infos):
-        log("Clave " + line)
+        log(T("Clave ") + line)
     keys = build_keys(infos)
     log(as_opts(penalty).describe())
     if items is None:
@@ -1131,28 +1127,28 @@ def run_batch(key_files, student_files, out_xlsx, penalty=0.0, log=print, mixed=
     rows = grade_items(reader, items, keys, penalty, rev_dir, log)
     out_xlsx = save_excel(out_xlsx, rows, keys, penalty, log)
     nrev = sum(1 for r in rows if r["revisar"])
-    log(f"\n{len(rows)} hoja(s) corregida(s)" + (f"; {nrev} para revisar (en amarillo en el Excel)" if nrev else "")
-        + f".\nExcel guardado en: {out_xlsx}\nImágenes de revisión: {rev_dir}")
+    log(T("\n{} hoja(s) corregida(s)", len(rows)) + (T("; {} para revisar (en amarillo en el Excel)", nrev) if nrev else "")
+        + T(".\nExcel guardado en: {}\nImágenes de revisión: {}", out_xlsx, rev_dir))
     return rows
 
 
 # =========================================================================== consola interactiva
 def ask_penalty():
-    print("3) ¿Cuánto resta cada fallo?")
+    print(T("3) ¿Cuánto resta cada fallo?"))
     for i, (code, v, label) in enumerate(PENALTIES, 1):
         print(f"     {i}. {label}")
-    print(f"     {len(PENALTIES) + 1}. Otro valor")
+    print(T("     {}. Otro valor", len(PENALTIES) + 1))
     while True:
-        op = input("   Elige [1]: ").strip() or "1"
+        op = input(T("   Elige [1]: ")).strip() or "1"
         try:
             if op.isdigit() and 1 <= int(op) <= len(PENALTIES):
                 return PENALTIES[int(op) - 1][1]
             if op == str(len(PENALTIES) + 1):
-                return parse_penalty(input("   Escribe cuánto resta (por ejemplo 0,2 o 1/5): ") or "?")
+                return parse_penalty(input(T("   Escribe cuánto resta (por ejemplo 0,2 o 1/5): ")) or "?")
         except (ValueError, ZeroDivisionError) as e:
             print(f"   {e}")
             continue
-        print(f"   Escribe un número del 1 al {len(PENALTIES) + 1}.")
+        print(T("   Escribe un número del 1 al {}.", len(PENALTIES) + 1))
 
 
 def ask_files(prompt):
@@ -1160,7 +1156,7 @@ def ask_files(prompt):
         files = expand_inputs(parse_dropped(input(prompt)))
         if files:
             return files
-        print("   No encuentro esos archivos. Prueba otra vez.")
+        print(T("   No encuentro esos archivos. Prueba otra vez."))
 
 
 def console():
@@ -1171,27 +1167,28 @@ def console():
 
 
 def _console():
-    print(f"\n=== Corrector OMR v{VERSION} (modo consola) ===")
-    print("Arrastra los archivos a esta ventana y pulsa Enter.\n")
-    mode = input("¿La clave va en el mismo escaneo que los exámenes? (s/N): ").strip().lower()
-    mixed = mode.startswith("s")
+    print(T("\n=== Corrector OMR v{} (modo consola) ===", VERSION))
+    print(T("Arrastra los archivos a esta ventana y pulsa Enter.\n"))
+    mode = input(T("¿La clave va en el mismo escaneo que los exámenes? (s/N): ")).strip().lower()
+    mixed = mode.startswith(("s", "y"))
     if mixed:
-        print("   La clave debe ser una hoja SIN número; el resto, hojas numeradas.")
-        keys, students = [], ask_files("1-2) Archivos con la clave y los exámenes: ")
+        print(T("   La clave debe ser una hoja SIN número; el resto, hojas numeradas."))
+        keys, students = [], ask_files(T("1-2) Archivos con la clave y los exámenes: "))
     else:
-        keys = ask_files("1) Hoja(s) CLAVE con las respuestas correctas: ")
-        students = ask_files("2) Exámenes de los alumnos (archivos o carpeta): ")
+        keys = ask_files(T("1) Hoja(s) CLAVE con las respuestas correctas: "))
+        students = ask_files(T("2) Exámenes de los alumnos (archivos o carpeta): "))
     pen = ask_penalty()
-    out = Path(students[0]).parent / "resultados_test.xlsx"
-    o = input(f"4) Guardar el Excel en [{out}]\n   (Enter para aceptar, o escribe/arrastra otra carpeta o nombre): ").strip()
+    out = Path(students[0]).parent / T("resultados_test.xlsx")
+    o = input(T("4) Guardar el Excel en [{}]\n   (Enter para aceptar, o escribe/arrastra otra "
+                "carpeta o nombre): ", out)).strip()
     if o and parse_dropped(o):
         out = Path(parse_dropped(o)[0])
     print()
     try:
         run_batch(keys, students, out, pen, mixed=mixed)
     except Exception as e:                                   # noqa: BLE001
-        print(f"\nERROR: {e}")
-    input("\nPulsa Enter para salir.")
+        print(T("\nERROR: {}", e))
+    input(T("\nPulsa Enter para salir."))
 
 
 # =========================================================================== interfaz web local
@@ -1282,7 +1279,7 @@ async function api(url,opt){try{const r=await fetch(url,opt);return await r.json
 function msg(t,err){$('#st').innerHTML=err?'<span class=err>'+esc(t)+'</span>':esc(t)}
 // carpetas arrastradas: se recorren (Chrome, Edge y Firefox)
 async function entries(items){const out=[];const walk=async en=>{if(!en)return;if(en.isFile){out.push(await new Promise((ok,ko)=>en.file(ok,ko)))}
- else if(en.isDirectory&&!/_revision$/.test(en.name)){const rd=en.createReader();let b;do{b=await new Promise((ok,ko)=>rd.readEntries(ok,ko));for(const x of b)await walk(x)}while(b.length)}};
+ else if(en.isDirectory&&!/_(revision|review)$/.test(en.name)){const rd=en.createReader();let b;do{b=await new Promise((ok,ko)=>rd.readEntries(ok,ko));for(const x of b)await walk(x)}while(b.length)}};
  for(const en of items)await walk(en);return out}
 function zone(dz,inp,role){dz.onclick=()=>inp.click();inp.onchange=()=>{up([...inp.files],role);inp.value=''};
  dz.ondragover=e=>{e.preventDefault();dz.classList.add('over')};dz.ondragleave=()=>dz.classList.remove('over');
@@ -1328,7 +1325,7 @@ $('#go').onclick=async()=>{const p=pen();if(p===''){msg('Escribe cuánto resta c
   if(e.fin){clearInterval(t);show(e);$('#go').disabled=false}},400)}
 function show(e){const tb=$('#tr tbody');tb.innerHTML='';e.filas.forEach(r=>{const tr=document.createElement('tr');
  tr.innerHTML=`<td>${r.hoja??'—'}</td><td>${esc(r.alumno)}</td><td>${esc(r.modelo)||'—'}</td><td>${esc(r.nia)}</td><td>${r.aciertos??''}</td><td>${r.fallos??''}</td><td>${r.blanco??''}</td><td class=nota>${num(r.nota)}</td><td class=rev>${r.hoja==null&&r.revisar?'<b>'+esc(r.archivo)+'</b>: ':''}${esc(r.revisar)}</td>`;tb.appendChild(tr)});
- const n=e.filas.length,nr=e.filas.filter(r=>r.revisar).length,ns=e.filas.filter(r=>r.nota!=null&&!/hoja en blanco/.test(r.revisar||''));
+ const n=e.filas.length,nr=e.filas.filter(r=>r.revisar).length,ns=e.filas.filter(r=>r.nota!=null&&!r.en_blanco);
  const media=ns.length?ns.reduce((a,r)=>a+r.nota,0)/ns.length:null;
  $('#kinfo').innerHTML='<b>'+n+' hoja(s) corregida(s)</b>'+(media!=null?' · nota media '+num(media):'')+(nr?' · <span class=rev>'+nr+' para revisar</span>':'')+'<br>'+
   (e.claves&&e.claves.length?'<b>Claves encontradas en el escaneo:</b><br>'+e.claves.map(esc).join('<br>')+'<br>':'')+'<b>Penalización:</b> '+esc(e.penalizacion);
@@ -1393,9 +1390,9 @@ class Session:
                      for c in chosen if str(c["id"]) in self.keys]
             keys = build_keys(infos)                      # lanza ValueError con mensaje claro
         elif not self.students:
-            raise ValueError("Arrastra primero el escaneo con la clave y los exámenes")
+            raise ValueError(T("Arrastra primero el escaneo con la clave y los exámenes"))
         self.state = {"hecho": 0, "total": 0, "fin": False, "error": "", "filas": [], "claves": [],
-                      "penalizacion": as_opts(penalty).describe().replace("Penalización: ", "")}
+                      "penalizacion": as_opts(penalty).describe().replace(T("Penalización: "), "")}
 
         def prog(i, n):
             self.state.update(hecho=i, total=n)
@@ -1411,7 +1408,7 @@ class Session:
                     infos, items_ = split_keys(items)
                     self.state["claves"] = describe_keys(infos)
                     if not infos:
-                        raise ValueError("No encuentro ninguna hoja sin número para usar como clave")
+                        raise ValueError(T("No encuentro ninguna hoja sin número para usar como clave"))
                     k = build_keys(infos)
                     items[:] = items_
                 rows = grade_items(self.reader, items, k, penalty, out / "revision", log=lambda *_: None)
@@ -1424,7 +1421,7 @@ class Session:
                 nums = [r["hoja"] for r in rows if r["hoja"]]
                 off = (min(nums) - 1) // 30 * 30 if nums else 0
                 self.state["filas"] = [{c: r[c] for c in ("hoja", "modelo", "nia", "aciertos", "fallos", "blanco",
-                                                          "nota", "archivo")} | {"revisar": "; ".join(r["revisar"])}
+                                                          "nota", "archivo")} | {"revisar": "; ".join(r["revisar"]), "en_blanco": bool(r.get("en_blanco"))}
                                        | {"alumno": o.lista[r["hoja"] - off - 1] if r["hoja"] and 0 < r["hoja"] - off
                                           <= len(o.lista) else ""}
                                        for r in rows]
@@ -1470,7 +1467,7 @@ def web(open_browser=True, auto_close=False, port=0):
         def do_GET(self):
             u = urlparse(self.path)
             if u.path == "/":
-                return self.send(200, PAGE.replace("__V__", VERSION), "text/html; charset=utf-8")
+                return self.send(200, traducir_pagina(PAGE).replace("__V__", VERSION), "text/html; charset=utf-8")
             if u.path == "/api/estado":
                 return self.send(200, S.state)
             if u.path.startswith("/descargar/"):
@@ -1479,10 +1476,10 @@ def web(open_browser=True, auto_close=False, port=0):
                     ctype = ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                              if f.suffix == ".xlsx" else "application/zip")
                     stamp = time.strftime("%Y-%m-%d_%H%M", time.localtime(f.stat().st_mtime))
-                    nice = f"{f.stem}_{stamp}{f.suffix}"       # no se pisan en Descargas al corregir varios grupos
+                    nice = f"{T('resultados_test') if f.suffix == '.xlsx' else T('revision')}_{stamp}{f.suffix}"       # no se pisan en Descargas al corregir varios grupos
                     return self.send(200, f.read_bytes(), ctype,
                                      {"Content-Disposition": f'attachment; filename="{nice}"'})
-            self.send(404, {"error": "no encontrado"})
+            self.send(404, {"error": T("no encontrado")})
 
         def do_POST(self):
             u = urlparse(self.path)
@@ -1498,7 +1495,7 @@ def web(open_browser=True, auto_close=False, port=0):
                     return self.send(200, {"ok": True})
                 if u.path == "/api/corregir":
                     if S.busy:
-                        return self.send(200, {"error": "Ya hay una corrección en marcha."})
+                        return self.send(200, {"error": T("Ya hay una corrección en marcha.")})
                     b = json.loads(data or b"{}")
                     opts = Opciones(parse_penalty(b.get("penalizacion", 0)), b.get("sobre", 10) or 10,
                                     b.get("paso", 0.01) or 0.01, b.get("varias", "exactas"), b.get("lista") or [])
@@ -1506,7 +1503,7 @@ def web(open_browser=True, auto_close=False, port=0):
                     return self.send(200, {"ok": True})
                 if u.path == "/api/reiniciar":
                     if S.busy:
-                        return self.send(200, {"error": "Espera a que termine la corrección."})
+                        return self.send(200, {"error": T("Espera a que termine la corrección.")})
                     S.reset()
                     return self.send(200, {"ok": True})
                 if u.path == "/api/latido":
@@ -1521,12 +1518,13 @@ def web(open_browser=True, auto_close=False, port=0):
                     return
             except Exception as e:                         # noqa: BLE001
                 return self.send(200, {"error": str(e)})
-            self.send(404, {"error": "no encontrado"})
+            self.send(404, {"error": T("no encontrado")})
 
     srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     url = f"http://127.0.0.1:{srv.server_address[1]}/"
-    print(f"Corrector OMR v{VERSION} en marcha: {url}")
-    print("Si no se abre solo, copia esa dirección en el navegador. Para terminar, cierra desde la página o pulsa Ctrl+C.")
+    print(T("Corrector OMR v{} en marcha: {}", VERSION, url))
+    print(T("Si no se abre solo, copia esa dirección en el navegador. Para terminar, cierra "
+            "desde la página o pulsa Ctrl+C."))
     if open_browser:
         threading.Timer(0.6, lambda: webbrowser.open(url)).start()
 
@@ -1547,7 +1545,7 @@ def web(open_browser=True, auto_close=False, port=0):
         pass
     finally:
         shutil.rmtree(S.dir, ignore_errors=True)
-        print("Corrector cerrado.")
+        print(T("Corrector cerrado."))
 
 
 # =========================================================================== main
@@ -1559,26 +1557,29 @@ def main():
             sys.stderr = sys.stderr or logf
         except OSError:
             sys.stdout = sys.stderr = open(os.devnull, "w")
-    ap = argparse.ArgumentParser(description=f"Corrector de hojas de respuestas OMR v{VERSION}")
-    ap.add_argument("--claves", nargs="+", help="hoja(s) clave (foto o PDF); con varios modelos, una por modelo")
-    ap.add_argument("--todo", nargs="+", help="clave(s) y exámenes juntos: las hojas sin número se usan como clave")
-    ap.add_argument("--alumnos", nargs="+", help="exámenes de los alumnos: archivos o carpetas")
-    ap.add_argument("-o", "--salida", default="resultados_test.xlsx", help="Excel de resultados")
-    ap.add_argument("--penalizacion", default="0", help="lo que resta cada fallo: 0, 1, 1/2, 1/3, 1/4 o un número")
-    ap.add_argument("--sobre", default="10", help="nota máxima (por defecto 10)")
-    ap.add_argument("--redondeo", default="0.01", help="redondear la nota a múltiplos de: 0.01 (sin redondear), 0.1, 0.25, 0.5 o 1")
+    ap = argparse.ArgumentParser(description=T("Corrector de hojas de respuestas OMR v{}", VERSION))
+    ap.add_argument("--claves", nargs="+", help=T("hoja(s) clave (foto o PDF); con varios modelos, una por modelo"))
+    ap.add_argument("--todo", nargs="+", help=T("clave(s) y exámenes juntos: las hojas sin número se usan como clave"))
+    ap.add_argument("--alumnos", nargs="+", help=T("exámenes de los alumnos: archivos o carpetas"))
+    ap.add_argument("-o", "--salida", default=T("resultados_test.xlsx"), help=T("Excel de resultados"))
+    ap.add_argument("--penalizacion", default="0", help=T("lo que resta cada fallo: 0, 1, 1/2, 1/3, 1/4 o un número"))
+    ap.add_argument("--sobre", default="10", help=T("nota máxima (por defecto 10)"))
+    ap.add_argument("--redondeo", default="0.01", help=T("redondear la nota a múltiplos de: 0.01 (sin redondear), 0.1, 0.25, 0.5 o 1"))
     ap.add_argument("--varias", choices=list(VARIAS), default="exactas",
-                    help="preguntas con varias correctas, si se marca solo parte: exactas = fallo; cualquiera = acierto; "
-                         "proporcional = parte proporcional sin restar; neutra = ni suma ni resta")
-    ap.add_argument("--lista", help="lista de clase (TXT, CSV o XLSX): un nombre por línea en el orden de los números de hoja")
-    ap.add_argument("--consola", action="store_true", help="modo consola: arrastrar archivos al terminal")
-    ap.add_argument("--sin-navegador", action="store_true", help="no abrir el navegador automáticamente")
-    ap.add_argument("--auto-cerrar", action="store_true", help="terminar solo al cerrar la pestaña del navegador")
-    ap.add_argument("--puerto", type=int, default=0, help="puerto de la página local (por defecto, uno libre)")
+                    help=T("preguntas con varias correctas, si se marca solo parte: exactas = fallo; "
+                           "cualquiera = acierto; proporcional = parte proporcional sin restar; neutra = ni "
+                           "suma ni resta"))
+    ap.add_argument("--lista", help=T("lista de clase (TXT, CSV o XLSX): un nombre por línea en el orden de los números de hoja"))
+    ap.add_argument("--consola", action="store_true", help=T("modo consola: arrastrar archivos al terminal"))
+    ap.add_argument("--sin-navegador", action="store_true", help=T("no abrir el navegador automáticamente"))
+    ap.add_argument("--auto-cerrar", action="store_true", help=T("terminar solo al cerrar la pestaña del navegador"))
+    ap.add_argument("--puerto", type=int, default=0, help=T("puerto de la página local (por defecto, uno libre)"))
+    ap.add_argument("--lang", "--idioma", choices=["es", "en"],     # lo lee idioma.py al arrancar
+                    help=T("idioma del programa: es o en (por defecto, el del ordenador)"))
     a, extra = ap.parse_known_args()
     if extra:
-        ap.error("no entiendo " + " ".join(extra) + ". Para corregir archivos indica --claves y --alumnos "
-                 "(o --todo si la clave va mezclada); sin nada se abre la ventana en el navegador")
+        ap.error(T("no entiendo ") + " ".join(extra) + T(". Para corregir archivos indica --claves y --alumnos (o --todo si la clave va "
+                                                      "mezclada); sin nada se abre la ventana en el navegador"))
     if a.consola:
         return console()
     try:
@@ -1587,17 +1588,18 @@ def main():
             if sobre <= 0 or paso <= 0:
                 raise ValueError
         except ValueError:
-            raise ValueError("--sobre y --redondeo tienen que ser números mayores que 0 (por ejemplo --sobre 10 --redondeo 0.5)") from None
+            raise ValueError(T("--sobre y --redondeo tienen que ser números mayores que 0 (por ejemplo --sobre "
+                               "10 --redondeo 0.5)")) from None
         pen = Opciones(parse_penalty(a.penalizacion), sobre, paso, a.varias,
                        read_name_list(a.lista) if a.lista else None)
         if a.todo:
             return run_batch([], expand_inputs(a.todo + (a.alumnos or []), log=print), a.salida, pen, mixed=True)
         if a.claves or a.alumnos:
             if not (a.claves and a.alumnos):
-                ap.error("indica --claves y --alumnos (o --todo si van juntos)")
+                ap.error(T("indica --claves y --alumnos (o --todo si van juntos)"))
             return run_batch(expand_inputs(a.claves, log=print), expand_inputs(a.alumnos, log=print), a.salida, pen)
     except (ValueError, OSError) as e:
-        print(f"\nERROR: {e}", file=sys.stderr)
+        print(T("\nERROR: {}", e), file=sys.stderr)
         sys.exit(1)
     web(open_browser=not a.sin_navegador, auto_close=a.auto_cerrar, port=a.puerto)
 

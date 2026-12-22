@@ -33,7 +33,7 @@ Hay **dos tipos de hoja** y es importante no confundirlas:
 
 En el ejemplo, para 4 alumnos imprimimos 1 hoja sin número y las hojas numeradas **1 a 6**. Si alguien se equivoca, le das otra; las que sobren no afectan a nada.
 
-> Las hojas están en el [repositorio](https://github.com/jlcmes/HojasTestBurbujas) y en la sección [Releases](https://github.com/jlcmes/HojasTestBurbujas/releases). Hay versiones en castellano y en valenciano, con 4 (A–D) o 5 (A–E) opciones. La clave y las de los alumnos tienen que tener **el mismo número de opciones**; el idioma da igual.
+> Las hojas están en el repositorio, en la carpeta [util/castellano](util/castellano), y en la sección [Releases](https://github.com/jlcmes/HojasTestBurbujas/releases). Hay versiones en castellano, en [valenciano](util/valencia) y en [inglés](util/english), con 4 (A–D) o 5 (A–E) opciones. La clave y las de los alumnos tienen que tener **el mismo número de opciones**; el idioma da igual.
 
 ## Paso 2 · Rellena la clave
 

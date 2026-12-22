@@ -7,6 +7,7 @@
 # Con --preparar solo instala los componentes y termina (lo usa Instalar_Linux.sh).
 cd "$(dirname "$0")" || exit 1
 PREP=0
+export CORRECTOR_IDIOMA=es
 [ "$1" = "--preparar" ] && { PREP=1; shift; }
 [ $# -eq 0 ] && set -- --auto-cerrar
 

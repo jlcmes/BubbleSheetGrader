@@ -2,7 +2,7 @@
 """
 Generador de hojas de respuestas OMR (plantilla v1.1).
 
-    python3 bubblesheet.py                         # Hoja_respuestas_80.pdf (castellano, A–D)
+    python3 bubblesheet.py                         # util/castellano/Hoja_respuestas_80.pdf (castellano, A–D)
     python3 bubblesheet.py --idioma va --opciones 5 -o Full_respostes_80_ABCDE.pdf
     python3 bubblesheet.py --numeradas 30 --desde 1 # 30 hojas numeradas con QR
 
@@ -451,6 +451,7 @@ def qr_text(nopts, sheet_no):
     return f"OMR{VERSION}-{nopts}-{sheet_no:03d}"
 
 
+FOLDER = {"es": HERE / "util" / "castellano", "va": HERE / "util" / "valencia", "en": HERE / "util" / "english"}
 NUMBERED = {"es": "Hojas_numeradas", "va": "Fulls_numerats", "en": "Numbered_sheets"}
 
 
@@ -490,6 +491,8 @@ def main():
             out = a.salida or ("Hoja_respuestas_80.pdf" if a.opciones == 4 else "Hoja_respuestas_80_ABCDE.pdf")
         else:
             out = a.salida or f"{'Full_respostes' if a.idioma == 'va' else 'Answer_sheet'}_80_{letters}.pdf"
+    if not a.salida:
+        out = FOLDER[a.idioma] / out                    # cada idioma en su carpeta de util/
     generate(out, a.idioma, a.opciones, nums)
     print("ok", out)
 

@@ -1,6 +1,7 @@
 @echo off
 rem Abre el corrector sin instalarlo (necesita Python con: pip install -r requirements-corrector.txt)
 cd /d "%~dp0"
+set "CORRECTOR_IDIOMA=es"
 set "ARGS=%*"
 if "%~1"=="" set "ARGS=--auto-cerrar"
 where py >nul 2>nul

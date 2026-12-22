@@ -1,0 +1,25 @@
+CORRECTOR HOJA DE BURBUJAS v1.7 - Windows
+==========================================
+
+INSTALAR (solo la primera vez, sin permisos de administrador):
+  1. Asegurate de haber descomprimido este ZIP (clic derecho > Extraer todo).
+  2. Doble clic en "Instalar_Windows.bat".
+     Si aparece "Windows protegio su PC": Mas informacion > Ejecutar de todas formas.
+  3. Espera a que ponga "Instalacion terminada". Tarda unos minutos.
+
+USAR:
+  Doble clic en "Corrector Hoja de Burbujas" en el Escritorio.
+  Se abre en el navegador. Funciona sin internet.
+
+HOJAS:
+  En la carpeta "Hojas para imprimir" (castellano y valencia):
+  - Hojas SIN numerar: para la clave.
+  - Packs numerados (001-030): para el alumnado.
+
+GUIA COMPLETA: Tutorial_corrector_OMR.pdf (castellano)
+              Tutorial_corrector_OMR_va.pdf (valencia)
+
+DESINSTALAR: menu Inicio > "Desinstalar Corrector Hoja de Burbujas".
+
+VERSION PARA EL MOVIL (sin instalar nada):
+  https://jlcmes.github.io/HojasTestBurbujas/

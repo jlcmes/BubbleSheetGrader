@@ -35,7 +35,7 @@ Hi ha **dos tipus de full** i és important no confondre'ls:
 
 En l'exemple, per a 4 alumnes imprimim 1 full sense número i els fulls numerats **de l'1 al 6**. Si algú s'equivoca, li dones un altre; els que sobren no afecten res.
 
-> Els fulls són al [repositori](https://github.com/jlcmes/HojasTestBurbujas) i a la secció [Releases](https://github.com/jlcmes/HojasTestBurbujas/releases). N'hi ha en valencià i en castellà, amb 4 (A–D) o 5 (A–E) opcions. La clau i els fulls de l'alumnat han de tindre **el mateix nombre d'opcions**; l'idioma tant se val.
+> Els fulls són al repositori, en la carpeta [util/valencia](util/valencia), i a la secció [Releases](https://github.com/jlcmes/HojasTestBurbujas/releases). N'hi ha en valencià, en [castellà](util/castellano) i en [anglés](util/english), amb 4 (A–D) o 5 (A–E) opcions. La clau i els fulls de l'alumnat han de tindre **el mateix nombre d'opcions**; l'idioma tant se val.
 
 ## Pas 2 · Emplena la clau
 

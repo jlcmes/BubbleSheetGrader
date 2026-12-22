@@ -1,6 +1,6 @@
 ﻿#requires -version 5.1
 <#
-  Instalador del "Corrector Hoja de Burbujas" para Windows (v1.6)
+  Instalador del "Corrector Hoja de Burbujas" para Windows (v1.7)
 
   - Busca un Python 3.10–3.13 de 64 bits; si no hay, instala Python 3.13 solo para este usuario
     (con winget o, si no está, descargándolo de python.org). No necesita permisos de administrador.
@@ -18,7 +18,7 @@ $env:PYTHONIOENCODING = 'utf-8'
 $env:PYTHONUTF8 = '1'
 
 $AppName  = 'Corrector Hoja de Burbujas'
-$Version  = '1.6'
+$Version  = '1.7'
 $Src      = Split-Path -Parent $PSScriptRoot
 $App      = Join-Path $env:LOCALAPPDATA 'CorrectorHojaBurbujas'
 $Log      = Join-Path $env:TEMP 'CorrectorHojaBurbujas_instalacion.log'
@@ -110,7 +110,7 @@ Write-Host "   Instalación de $AppName  (versión $Version)"               -For
 Write-Host '=============================================================' -ForegroundColor White
 Write-Host '  Esto puede tardar unos minutos la primera vez. No cierres esta ventana.'
 
-foreach ($f in 'corrector_omr.py', 'requirements-corrector.txt', 'windows\corrector.ico', 'windows\desinstalar.ps1') {
+foreach ($f in 'corrector_omr.py', 'idioma.py', 'textos_en.py', 'requirements-corrector.txt', 'windows\corrector.ico', 'windows\desinstalar.ps1') {
     if (-not (Test-Path (Join-Path $Src $f))) {
         Fallo "falta el archivo $f. Descomprime el ZIP completo antes de instalar (no lo abras sin descomprimir)."
     }
@@ -138,7 +138,8 @@ Get-Process pythonw, python -ErrorAction SilentlyContinue |
 New-Item -ItemType Directory -Force -Path $App | Out-Null
 Get-ChildItem (Join-Path $App 'layout_omr_v*_*.json') -ErrorAction SilentlyContinue | Remove-Item -Force
 $copiar = @(Get-ChildItem (Join-Path $Src 'layout_omr_v*_*.json')) + @(
-    (Get-Item (Join-Path $Src 'corrector_omr.py')), (Get-Item (Join-Path $Src 'requirements-corrector.txt')),
+    (Get-Item (Join-Path $Src 'corrector_omr.py')), (Get-Item (Join-Path $Src 'idioma.py')),
+    (Get-Item (Join-Path $Src 'textos_en.py')), (Get-Item (Join-Path $Src 'requirements-corrector.txt')),
     (Get-Item (Join-Path $Src 'windows\corrector.ico')), (Get-Item (Join-Path $Src 'windows\desinstalar.ps1')))
 foreach ($f in $copiar) { Copy-Item $f.FullName -Destination $App -Force }
 $tut = Join-Path $Src 'Tutorial_corrector_OMR.pdf'
@@ -196,7 +197,7 @@ function New-Acceso($ruta, $destino, $argumentos, $icono, $descripcion) {
     $s.Save()
 }
 $icono   = (Join-Path $App 'corrector.ico') + ',0'
-$argsApp = '"' + (Join-Path $App 'corrector_omr.py') + '" --auto-cerrar'
+$argsApp = '"' + (Join-Path $App 'corrector_omr.py') + '" --auto-cerrar --lang es'
 $escritorio = [Environment]::GetFolderPath('Desktop')
 $programas  = [Environment]::GetFolderPath('Programs')
 New-Acceso (Join-Path $escritorio "$AppName.lnk") $venvPyw $argsApp $icono 'Corrige hojas de respuestas tipo test y genera un Excel'
