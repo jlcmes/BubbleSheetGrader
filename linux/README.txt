@@ -18,9 +18,9 @@ SHEETS: in the "Sheets to print" folder.
     your class list).
 
 FULL INSTRUCTIONS (in English at the top):
-  https://github.com/jlcmes/HojasTestBurbujas
+  https://github.com/jlcmes/BubbleSheetGrader
 
 PHONE VERSION (nothing to install):
-  https://jlcmes.github.io/HojasTestBurbujas/
+  https://jlcmes.github.io/BubbleSheetGrader/
 
 UNINSTALL: ~/.local/share/bubble-sheet-grader/app/uninstall.sh

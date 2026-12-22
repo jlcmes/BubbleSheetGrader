@@ -2,8 +2,8 @@
 
 **[English](#english) · [Castellano](#castellano) · [Valencià](#valencià)**
 
-<p align="center"><a href="https://jlcmes.github.io/HojasTestBurbujas/"><img src="tutorial/qr_version_web.png" alt="QR code for the web version" width="210"></a><br>
-<b><a href="https://jlcmes.github.io/HojasTestBurbujas/">jlcmes.github.io/HojasTestBurbujas</a></b></p>
+<p align="center"><a href="https://jlcmes.github.io/BubbleSheetGrader/"><img src="tutorial/qr_version_web.png" alt="QR code for the web version" width="210"></a><br>
+<b><a href="https://jlcmes.github.io/BubbleSheetGrader/">jlcmes.github.io/BubbleSheetGrader</a></b></p>
 
 ---
 
@@ -35,8 +35,8 @@ The illustrated tutorial is available in [Spanish](TUTORIAL.md) and [Valencian](
 
 You can open the same page on a computer and use **Photos or PDF** to upload the tests scanned with a photocopier. There is also a desktop program, in English and Spanish:
 
-- **Windows:** download the [installer](https://github.com/jlcmes/HojasTestBurbujas/releases/latest/download/BubbleSheetGrader_Windows.zip), unpack it (right-click → *Extract All*) and double-click **Install_Windows.bat**. It creates a **Bubble Sheet Grader** shortcut on the Desktop.
-- **Linux:** download the [Linux installer](https://github.com/jlcmes/HojasTestBurbujas/releases/latest/download/BubbleSheetGrader_Linux.zip), unpack it and open **Install_Linux.sh** (double-click → *Run*, or in a terminal `sh Install_Linux.sh`). It creates a **Bubble Sheet Grader** shortcut in the menu (Education) and on the Desktop. No administrator password is needed.
+- **Windows:** download the [installer](https://github.com/jlcmes/BubbleSheetGrader/releases/latest/download/BubbleSheetGrader_Windows.zip), unpack it (right-click → *Extract All*) and double-click **Install_Windows.bat**. It creates a **Bubble Sheet Grader** shortcut on the Desktop.
+- **Linux:** download the [Linux installer](https://github.com/jlcmes/BubbleSheetGrader/releases/latest/download/BubbleSheetGrader_Linux.zip), unpack it and open **Install_Linux.sh** (double-click → *Run*, or in a terminal `sh Install_Linux.sh`). It creates a **Bubble Sheet Grader** shortcut in the menu (Education) and on the Desktop. No administrator password is needed.
 - **Mac:** with Python 3 installed, run `sh grade.sh` in a terminal from the program folder.
 
 ### Frequently asked questions
@@ -81,8 +81,8 @@ Un ejemplo completo con capturas, de principio a fin: **[leer el tutorial](TUTOR
 
 Es útil si escaneas los exámenes con la fotocopiadora.
 
-- **Windows:** descarga el [instalador](https://github.com/jlcmes/HojasTestBurbujas/releases/latest/download/CorrectorHojaBurbujas_Windows.zip), descomprímelo (clic derecho → *Extraer todo*) y haz doble clic en **Instalar_Windows.bat**. Te deja en el Escritorio el acceso directo **Corrector Hoja de Burbujas**.
-- **LliureX / Linux:** descarga el [instalador para Linux](https://github.com/jlcmes/HojasTestBurbujas/releases/latest/download/CorrectorHojaBurbujas_Linux.zip), descomprímelo (clic derecho → *Extraer aquí*) y abre **Instalar_Linux.sh** (doble clic → *Ejecutar*, o en una terminal `sh Instalar_Linux.sh`). Te deja el acceso directo **Corrector Hoja de Burbujas** en el menú (Educación) y en el Escritorio. No pide contraseña de administrador.
+- **Windows:** descarga el [instalador](https://github.com/jlcmes/BubbleSheetGrader/releases/latest/download/CorrectorHojaBurbujas_Windows.zip), descomprímelo (clic derecho → *Extraer todo*) y haz doble clic en **Instalar_Windows.bat**. Te deja en el Escritorio el acceso directo **Corrector Hoja de Burbujas**.
+- **LliureX / Linux:** descarga el [instalador para Linux](https://github.com/jlcmes/BubbleSheetGrader/releases/latest/download/CorrectorHojaBurbujas_Linux.zip), descomprímelo (clic derecho → *Extraer aquí*) y abre **Instalar_Linux.sh** (doble clic → *Ejecutar*, o en una terminal `sh Instalar_Linux.sh`). Te deja el acceso directo **Corrector Hoja de Burbujas** en el menú (Educación) y en el Escritorio. No pide contraseña de administrador.
 - **Mac:** ver la [segunda parte del tutorial](TUTORIAL.md#parte-2--uso-avanzado-en-el-ordenador).
 
 ### Preguntas frecuentes
@@ -129,8 +129,8 @@ Un exemple complet amb captures, de principi a fi: **[llegir el tutorial](TUTORI
 
 És útil si escanejes els exàmens amb la fotocopiadora.
 
-- **Windows:** descarrega l'[instal·lador](https://github.com/jlcmes/HojasTestBurbujas/releases/latest/download/CorrectorHojaBurbujas_Windows.zip), descomprimeix-lo (clic dret → *Extrau-ho tot*) i fes doble clic en **Instalar_Windows.bat**. Et deixa a l'Escriptori l'accés directe **Corrector Hoja de Burbujas**.
-- **LliureX / Linux:** descarrega l'[instal·lador per a Linux](https://github.com/jlcmes/HojasTestBurbujas/releases/latest/download/CorrectorHojaBurbujas_Linux.zip), descomprimeix-lo (clic dret → *Extrau ací*) i obri **Instalar_Linux.sh** (doble clic → *Executar*, o en un terminal `sh Instalar_Linux.sh`). Et deixa l'accés directe **Corrector Hoja de Burbujas** al menú (Educació) i a l'Escriptori. No demana contrasenya d'administrador.
+- **Windows:** descarrega l'[instal·lador](https://github.com/jlcmes/BubbleSheetGrader/releases/latest/download/CorrectorHojaBurbujas_Windows.zip), descomprimeix-lo (clic dret → *Extrau-ho tot*) i fes doble clic en **Instalar_Windows.bat**. Et deixa a l'Escriptori l'accés directe **Corrector Hoja de Burbujas**.
+- **LliureX / Linux:** descarrega l'[instal·lador per a Linux](https://github.com/jlcmes/BubbleSheetGrader/releases/latest/download/CorrectorHojaBurbujas_Linux.zip), descomprimeix-lo (clic dret → *Extrau ací*) i obri **Instalar_Linux.sh** (doble clic → *Executar*, o en un terminal `sh Instalar_Linux.sh`). Et deixa l'accés directe **Corrector Hoja de Burbujas** al menú (Educació) i a l'Escriptori. No demana contrasenya d'administrador.
 - **Mac:** mira la [segona part del tutorial](TUTORIAL_va.md#part-2--ús-avançat-a-lordinador).
 
 ### Preguntes freqüents

@@ -15,7 +15,7 @@ if errorlevel 1 if not errorlevel 2 (
   echo.
   echo  PowerShell no ha podido ejecutar el instalador.
   echo  Si es un ordenador del centro, puede que lo tenga bloqueado: pide ayuda al coordinador TIC
-  echo  o usa la version web desde el movil: https://jlcmes.github.io/HojasTestBurbujas/
+  echo  o usa la version web desde el movil: https://jlcmes.github.io/BubbleSheetGrader/
   echo.
   pause
 )

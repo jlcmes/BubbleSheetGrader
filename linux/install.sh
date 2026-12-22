@@ -41,7 +41,7 @@ fi
 [ "$rc" = "0" ] || fallo "The grader components could not be prepared.
 Is there an internet connection? Open Install_Linux.sh again to retry.
 Details: $DATA/install.log
-Meanwhile you can use the phone version: https://jlcmes.github.io/HojasTestBurbujas/"
+Meanwhile you can use the phone version: https://jlcmes.github.io/BubbleSheetGrader/"
 
 DESK="$APPS/bubble-sheet-grader.desktop"
 cat > "$DESK" <<EOF

@@ -15,7 +15,7 @@ if errorlevel 1 if not errorlevel 2 (
   echo.
   echo  PowerShell could not run the installer.
   echo  If this is a school computer, it may be blocked: ask your IT support for help
-  echo  or use the web version on your phone: https://jlcmes.github.io/HojasTestBurbujas/
+  echo  or use the web version on your phone: https://jlcmes.github.io/BubbleSheetGrader/
   echo.
   pause
 )
