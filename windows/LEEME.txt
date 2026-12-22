@@ -1,4 +1,4 @@
-CORRECTOR HOJA DE BURBUJAS v1.7 - Windows
+CORRECTOR HOJA DE BURBUJAS v1.8 - Windows
 ==========================================
 
 INSTALAR (solo la primera vez, sin permisos de administrador):
@@ -14,7 +14,7 @@ USAR:
 HOJAS:
   En la carpeta "Hojas para imprimir" (castellano y valencia):
   - Hojas SIN numerar: para la clave.
-  - Packs numerados (001-030): para el alumnado.
+  - Packs numerados (001-060): para el alumnado. Imprime solo las paginas que necesites.
 
 GUIA COMPLETA: Tutorial_corrector_OMR.pdf (castellano)
               Tutorial_corrector_OMR_va.pdf (valencia)

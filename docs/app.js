@@ -1,6 +1,6 @@
-/* Corrector Hoja de Burbujas · versión web 1.7 (interfaz) */
+/* Corrector Hoja de Burbujas · versión web 1.8 (interfaz) */
 'use strict';
-const VERSION = '1.7';
+const VERSION = '1.8';
 const $ = s => document.querySelector(s);
 const STORE = 'omr-sesion-v1';
 
@@ -238,8 +238,13 @@ function computeKeys() {
 }
 
 function gradeOptions() { return { penalty: S.penalty, sobre: S.opts.sobre, paso: S.opts.paso, varias: S.opts.varias }; }
-// nombre de la lista de clase: línea 1 = primera hoja del pack (1, 31, 61…)
-function listOffset(nums) { return nums.length ? Math.floor((Math.min(...nums) - 1) / 30) * 30 : 0; }
+// Hojas que hay antes de la 1ª línea de la lista de clase. Los packs son de 60 (1-60, 61-120…).
+// Los antiguos eran de 30: con una lista de hasta 30 nombres, el pack 31-60 empieza en la 31.
+function listOffset(nums) {
+  if (!nums.length) return 0;
+  const n = (S.opts.lista || []).length, pack = n <= 30 ? 30 : Math.ceil(n / 60) * 60;
+  return Math.floor((Math.min(...nums) - 1) / pack) * pack;
+}
 function nameFor(h, off) { const L = S.opts.lista || []; return h && h - off >= 1 && h - off <= L.length ? (L[h - off - 1] || '').trim() : ''; }
 function gradeAll() {
   const { keys, err } = computeKeys();
@@ -507,7 +512,7 @@ async function buildExcel() {
   const nums = new Set(rows.map(r => r.hoja).filter(h => h));
   const all = rows.slice();
   if (nums.size) {
-    const lo = Math.min(...nums), pack = Math.floor((lo - 1) / 30) * 30 + 1, start = (lo - pack <= 3 || listLen) ? pack : lo;   // faltan los primeros de la lista
+    const lo = Math.min(...nums), pack = off + 1, start = (lo - pack <= 3 || listLen) ? pack : lo;   // faltan los primeros de la lista
     for (let h = start; h <= Math.max(Math.max(...nums), off + listLen); h++) if (!nums.has(h))
       all.push({ hoja: h, modelo: '', nia: '', codigo: '', aciertos: null, fallos: null, blanco: null, nota: null,
         revisar: ['No presentado'], archivo: '', respuestas: {}, detalle: {}, dudas: {}, manual: {}, falta: true, id: 0, alumno: nameFor(h, off) });

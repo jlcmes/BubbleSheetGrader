@@ -69,6 +69,12 @@ class TestTextos(unittest.TestCase):
 
 
 class TestCorreccion(unittest.TestCase):
+    def test_lista_de_clase_y_packs(self):
+        from corrector_omr import list_offset
+        for nums, n, off in [([1, 5], 25, 0), ([33, 40], 40, 0), ([2, 58], 60, 0), ([61, 90], 35, 60),
+                             ([31, 55], 28, 30), ([32], 0, 30), ([61, 70], 80, 0), ([], 40, 0)]:
+            self.assertEqual(list_offset(nums, n), off, (nums, n))
+
     def test_mismas_notas_en_los_dos_idiomas(self):
         from openpyxl import load_workbook
         clave = {q: "ABCD"[q % 4] for q in range(1, 21)}
@@ -78,9 +84,9 @@ class TestCorreccion(unittest.TestCase):
             t = Path(t)
             (t / "ex").mkdir()
             rellenar(RAIZ / "util/english/Answer_sheet_80_ABCD.pdf", 0, clave, t / "key.png")
-            rellenar(RAIZ / "util/english/Numbered_sheets_ABCD_001-030.pdf", 0, fallos, t / "ex/1.png")
-            rellenar(RAIZ / "util/castellano/Hojas_numeradas_ABCD_001-030.pdf", 1, clave, t / "ex/2.png", "B")
-            rellenar(RAIZ / "util/valencia/Fulls_numerats_ABCD_001-030.pdf", 2, clave, t / "ex/3.png")
+            rellenar(RAIZ / "util/english/Numbered_sheets_ABCD_001-060.pdf", 0, fallos, t / "ex/1.png")
+            rellenar(RAIZ / "util/castellano/Hojas_numeradas_ABCD_001-060.pdf", 36, clave, t / "ex/2.png", "B")
+            rellenar(RAIZ / "util/valencia/Fulls_numerats_ABCD_001-060.pdf", 59, clave, t / "ex/3.png")
             filas = {}
             for l in ("es", "en"):
                 r = subprocess.run([sys.executable, str(RAIZ / "corrector_omr.py"), "--lang", l, "--claves", str(t / "key.png"),
@@ -95,7 +101,9 @@ class TestCorreccion(unittest.TestCase):
                 filas[l] = [[c.value for c in f[:9]] for f in wb.worksheets[0].iter_rows(min_row=2)]
                 self.assertEqual(wb.sheetnames, ["Resultados", "Claves", "Leyenda"] if l == "es" else ["Results", "Answer keys", "Legend"])
             self.assertEqual(filas["es"], filas["en"])
-            self.assertEqual([f[8] for f in filas["en"]], [8.17, 10, 10])
+            # de la 1 a la 60: las que faltan salen como «No presentado», sin nota
+            self.assertEqual([f[0] for f in filas["en"]], list(range(1, 61)))
+            self.assertEqual({f[0]: f[8] for f in filas["en"] if f[8] is not None}, {1: 8.17, 37: 10, 60: 10})
 
 
 if __name__ == "__main__":

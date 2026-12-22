@@ -31,7 +31,7 @@ Hi ha **dos tipus de full** i és important no confondre'ls:
 | Per a qui | Quin arxiu | Com es reconeix | Quants |
 |---|---|---|---|
 | **Tu: la clau** | `Full_respostes_80_ABCD.pdf` | Requadres de número i de codi de barres **buits** | 1 (un per model si n'hi ha diversos) |
-| **L'alumnat** | `Fulls_numerats_ABCD_001-030.pdf` | Cada full amb el seu **número** i el seu **codi de barres** (blocs negres) al costat | un per alumne (millor: el del **seu número de llista**) + 2 o 3 de reserva |
+| **L'alumnat** | `Fulls_numerats_ABCD_001-060.pdf` | Cada full amb el seu **número** i el seu **codi de barres** (blocs negres) al costat | un per alumne (millor: el del **seu número de llista**) + 2 o 3 de reserva. En porta 60: en imprimir, posa **només les pàgines que necessites** (per exemple, 1-28) |
 
 En l'exemple, per a 4 alumnes imprimim 1 full sense número i els fulls numerats **de l'1 al 6**. Si algú s'equivoca, li dones un altre; els que sobren no afecten res.
 

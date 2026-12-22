@@ -1,6 +1,6 @@
 #!/bin/sh
 # Generated from linux/instalar.sh by herramientas/crear_instaladores_en.py - do not edit
-VERSION=1.7
+VERSION=1.8
 SRC="$(cd "$(dirname "$0")/.." && pwd)"
 DATA="${XDG_DATA_HOME:-$HOME/.local/share}/bubble-sheet-grader"
 APP="$DATA/app"

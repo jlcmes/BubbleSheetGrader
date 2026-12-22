@@ -50,7 +50,7 @@ except (ImportError, AttributeError) as _e:             # mensaje claro en vez d
         input(T("Pulsa Enter para salir."))
     sys.exit(1)
 
-VERSION = "1.7"                             # versión del programa (lee las hojas v1.1 y v1.2)
+VERSION = "1.8"                             # versión del programa (lee las hojas v1.1 y v1.2)
 HERE = Path(__file__).resolve().parent
 PPM = 10                                    # píxeles por mm de la hoja enderezada
 IMG_EXT = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".bmp", ".webp"}
@@ -962,6 +962,15 @@ def describe_keys(infos):
 
 
 # =========================================================================== Excel
+def list_offset(nums, n_lista):
+    """Hojas que hay antes de la 1ª línea de la lista de clase. Los packs son de 60 (1-60, 61-120...).
+    Los antiguos eran de 30: con una lista de hasta 30 nombres, el pack 31-60 empieza en la 31."""
+    if not nums:
+        return 0
+    pack = 30 if n_lista <= 30 else -(-n_lista // 60) * 60
+    return (min(nums) - 1) // pack * pack
+
+
 def write_excel(path, rows, keys, penalty):
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
@@ -986,8 +995,8 @@ def write_excel(path, rows, keys, penalty):
     offset = 0
     if nums:                                    # una fila por cada nº que falta: al pegar las notas no se descuadra
         lo = min(nums)
-        pack = (lo - 1) // 30 * 30 + 1
-        offset = pack - 1                       # la 1ª línea de la lista de clase = 1ª hoja del pack
+        offset = list_offset(nums, len(o.lista))
+        pack = offset + 1                       # la 1ª línea de la lista de clase = 1ª hoja del pack
         start = pack if (lo - pack <= 3 or o.lista) else lo   # si faltan los primeros de la lista, también
         end = max(max(nums), offset + len(o.lista))
         for h in range(start, end + 1):
@@ -1419,7 +1428,7 @@ class Session:
                 rows.sort(key=lambda r: (r["hoja"] is None, r["hoja"] or 0, r["archivo"]))
                 o = as_opts(penalty)
                 nums = [r["hoja"] for r in rows if r["hoja"]]
-                off = (min(nums) - 1) // 30 * 30 if nums else 0
+                off = list_offset(nums, len(o.lista))
                 self.state["filas"] = [{c: r[c] for c in ("hoja", "modelo", "nia", "aciertos", "fallos", "blanco",
                                                           "nota", "archivo")} | {"revisar": "; ".join(r["revisar"]), "en_blanco": bool(r.get("en_blanco"))}
                                        | {"alumno": o.lista[r["hoja"] - off - 1] if r["hoja"] and 0 < r["hoja"] - off

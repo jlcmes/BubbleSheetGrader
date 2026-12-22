@@ -1,4 +1,4 @@
-CORRECTOR HOJA DE BURBUJAS v1.7 - LliureX / Ubuntu / Linux
+CORRECTOR HOJA DE BURBUJAS v1.8 - LliureX / Ubuntu / Linux
 ==========================================================
 
 INSTALAR (una sola vez, sin contraseña de administrador):

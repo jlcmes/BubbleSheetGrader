@@ -1,6 +1,6 @@
 ﻿#requires -version 5.1
 <#
-  Instalador del "Corrector Hoja de Burbujas" para Windows (v1.7)
+  Instalador del "Corrector Hoja de Burbujas" para Windows (v1.8)
 
   - Busca un Python 3.10–3.13 de 64 bits; si no hay, instala Python 3.13 solo para este usuario
     (con winget o, si no está, descargándolo de python.org). No necesita permisos de administrador.
@@ -18,7 +18,7 @@ $env:PYTHONIOENCODING = 'utf-8'
 $env:PYTHONUTF8 = '1'
 
 $AppName  = 'Corrector Hoja de Burbujas'
-$Version  = '1.7'
+$Version  = '1.8'
 $Src      = Split-Path -Parent $PSScriptRoot
 $App      = Join-Path $env:LOCALAPPDATA 'CorrectorHojaBurbujas'
 $Log      = Join-Path $env:TEMP 'CorrectorHojaBurbujas_instalacion.log'

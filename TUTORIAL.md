@@ -29,7 +29,7 @@ Hay **dos tipos de hoja** y es importante no confundirlas:
 | Para quién | Qué archivo | Cómo se reconoce | Cuántas |
 |---|---|---|---|
 | **Tú: la clave** | `Hoja_respuestas_80.pdf` | Recuadros de número y de código de barras **vacíos** | 1 (una por modelo si hay varios) |
-| **Los alumnos** | `Hojas_numeradas_ABCD_001-030.pdf` | Cada hoja con su **número** y su **código de barras** (bloques negros) al lado | una por alumno (mejor: la de **su número de lista**) + 2 o 3 de reserva |
+| **Los alumnos** | `Hojas_numeradas_ABCD_001-060.pdf` | Cada hoja con su **número** y su **código de barras** (bloques negros) al lado | una por alumno (mejor: la de **su número de lista**) + 2 o 3 de reserva. Trae 60: al imprimir, pon **solo las páginas que necesites** (por ejemplo, 1-28) |
 
 En el ejemplo, para 4 alumnos imprimimos 1 hoja sin número y las hojas numeradas **1 a 6**. Si alguien se equivoca, le das otra; las que sobren no afectan a nada.
 

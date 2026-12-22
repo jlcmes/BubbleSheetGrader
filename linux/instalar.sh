@@ -4,7 +4,7 @@
 #   Programa:      ~/.local/share/corrector-hoja-burbujas/app
 #   Componentes:   ~/.local/share/corrector-hoja-burbujas/venv
 #   Accesos:       menú de aplicaciones (Educación) y Escritorio
-VERSION=1.7
+VERSION=1.8
 SRC="$(cd "$(dirname "$0")/.." && pwd)"
 DATA="${XDG_DATA_HOME:-$HOME/.local/share}/corrector-hoja-burbujas"
 APP="$DATA/app"

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-Genera Tutorial_bubble_sheet_grader_en.pdf a partir de TUTORIAL_en.md.
+Genera los tres PDF del tutorial a partir de TUTORIAL.md, TUTORIAL_va.md y TUTORIAL_en.md.
 
 Necesita pypandoc_binary y playwright con Chrome o Chromium.
-Uso (desde la raíz del repositorio):  python3 herramientas/crear_pdf_tutorial_en.py
+Uso (desde la raíz del repositorio):  python3 herramientas/crear_pdf_tutoriales.py
 """
 import re
 import shutil
@@ -40,7 +40,7 @@ a { color: #1d4f8f; text-decoration: none; }
 
 
 def preparar_md(texto: str) -> str:
-    texto = re.sub(r"^\*\[Versión en castellano\].*$", "", texto, flags=re.M)      # enlaces que solo valen en GitHub
+    texto = re.sub(r"^\*\[Versi(?:ón|ó) en [^\]]+\].*$", "", texto, flags=re.M)      # enlaces que solo valen en GitHub
     texto = re.sub(r"\*\*\[([^\]]+)\]\(#[^)]*\)\*\*", r"**\1**", texto)
     # las capturas del móvil, más pequeñas para que no ocupen una página cada una
     return re.sub(r'width="3\d0"', 'width="215"', texto)
@@ -72,4 +72,6 @@ def crear(md: str, pdf: str, lang: str):
 
 
 if __name__ == "__main__":
+    crear("TUTORIAL.md", "Tutorial_corrector_OMR.pdf", "es")
+    crear("TUTORIAL_va.md", "Tutorial_corrector_OMR_va.pdf", "ca")
     crear("TUTORIAL_en.md", "Tutorial_bubble_sheet_grader_en.pdf", "en")

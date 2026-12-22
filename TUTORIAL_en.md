@@ -28,7 +28,7 @@ There are **two kinds of sheet**, and it is important not to mix them up:
 | Who for | File | How to recognize it | How many |
 |---|---|---|---|
 | **You: the answer key** | `Answer_sheet_80_ABCD.pdf` | The number and barcode boxes are **empty** | 1 (one per version if there are several) |
-| **Students** | `Numbered_sheets_ABCD_001-030.pdf` | Each sheet has its own **number** and **barcode** (black blocks) | One per student, plus 2 or 3 spares |
+| **Students** | `Numbered_sheets_ABCD_001-060.pdf` | Each sheet has its own **number** and **barcode** (black blocks) | One per student, plus 2 or 3 spares. The file has 60: when you print, choose **only the pages you need** (for example, 1-28) |
 
 If your questions have 5 options, use the two files ending in **ABCDE** instead. The answer key and the student sheets must have **the same number of options**. The sheets are A4; if you print them on Letter paper, choose "fit to page".
 

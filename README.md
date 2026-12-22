@@ -23,8 +23,8 @@
 
 1. **Print the sheets** (A4; printing with "fit to page" is fine). Get them all in one file: **[Bubble_Sheets_English.zip](https://github.com/jlcmes/BubbleSheetGrader/releases/latest/download/Bubble_Sheets_English.zip)**, which also includes the tutorial in PDF. Or open them one by one:
    - For **the answer key** (your correct answers): the sheet **without a number** → [Answer_sheet_80_ABCD.pdf](util/english/Answer_sheet_80_ABCD.pdf)
-   - For **the students**: the **numbered** sheets → [Numbered_sheets_ABCD_001-030.pdf](util/english/Numbered_sheets_ABCD_001-030.pdf) (one per student: ideally the one with **their number on your class list**, so the Excel file comes out in the same order as your list)
-   - 5 options? Use [Answer_sheet_80_ABCDE.pdf](util/english/Answer_sheet_80_ABCDE.pdf) and [Numbered_sheets_ABCDE_001-030.pdf](util/english/Numbered_sheets_ABCDE_001-030.pdf).
+   - For **the students**: the **numbered** sheets → [Numbered_sheets_ABCD_001-060.pdf](util/english/Numbered_sheets_ABCD_001-060.pdf) (one per student: ideally the one with **their number on your class list**, so the Excel file comes out in the same order as your list). The file has sheets 1 to 60: print only the pages you need
+   - 5 options? Use [Answer_sheet_80_ABCDE.pdf](util/english/Answer_sheet_80_ABCDE.pdf) and [Numbered_sheets_ABCDE_001-060.pdf](util/english/Numbered_sheets_ABCDE_001-060.pdf).
 2. **Fill in the answer key** with the correct answers and **give the test** to your students.
 3. **Open the grader on your phone:** scan the QR code above. Tap **Continuous scanner**, point the camera at the answer key, and then place the tests one after another: each sheet is read automatically and you see its grade.
 4. **Download the Excel file** with all the grades. If you paste your class list in "More options", it will include the names.
@@ -67,7 +67,7 @@ Unas **hojas de respuestas** para exámenes tipo test en papel y un **corrector 
 
 1. **Imprime las hojas**
    - Para **la clave** (tus respuestas correctas): la hoja **sin número** → [Hoja_respuestas_80.pdf](util/castellano/Hoja_respuestas_80.pdf)
-   - Para **los alumnos**: las hojas **numeradas** → [Hojas_numeradas_ABCD_001-030.pdf](util/castellano/Hojas_numeradas_ABCD_001-030.pdf) (una por alumno: mejor la de **su número de lista**, así el Excel sale en el orden de tu lista)
+   - Para **los alumnos**: las hojas **numeradas** → [Hojas_numeradas_ABCD_001-060.pdf](util/castellano/Hojas_numeradas_ABCD_001-060.pdf) (una por alumno: mejor la de **su número de lista**, así el Excel sale en el orden de tu lista). El archivo trae de la 1 a la 60: imprime solo las páginas que necesites
    - ¿5 opciones? Están en la carpeta [util/castellano](util/castellano). También hay hojas [en valenciano](util/valencia) y [en inglés](util/english).
 2. **Rellena la clave** con las respuestas correctas y **haz el examen** con los alumnos.
 3. **Abre el corrector en el móvil:** escanea el QR de arriba. Pulsa **Escáner continuo**, enfoca la clave y después ve pasando los exámenes: cada hoja se lee sola y ves su nota.
@@ -113,7 +113,7 @@ Uns **fulls de respostes** per a exàmens tipus test en paper i un **corrector a
 
 1. **Imprimeix els fulls**
    - Per a **la clau** (les teues respostes correctes): el full **sense número** → [Full_respostes_80_ABCD.pdf](util/valencia/Full_respostes_80_ABCD.pdf)
-   - Per a **l'alumnat**: els fulls **numerats** → [Fulls_numerats_ABCD_001-030.pdf](util/valencia/Fulls_numerats_ABCD_001-030.pdf) (un per alumne: millor el del **seu número de llista**, així l'Excel ix en l'ordre de la teua llista)
+   - Per a **l'alumnat**: els fulls **numerats** → [Fulls_numerats_ABCD_001-060.pdf](util/valencia/Fulls_numerats_ABCD_001-060.pdf) (un per alumne: millor el del **seu número de llista**, així l'Excel ix en l'ordre de la teua llista). El fitxer porta de l'1 al 60: imprimix només les pàgines que necessites
    - Vols 5 opcions? Estan en la carpeta [util/valencia](util/valencia). També hi ha fulls [en castellà](util/castellano) i [en anglés](util/english).
 2. **Emplena la clau** amb les respostes correctes i **fes l'examen** amb l'alumnat.
 3. **Obri el corrector al mòbil:** escaneja el QR de dalt. Prem **Escàner continu**, enfoca la clau i després ves passant els exàmens: cada full es llig tot sol i en veus la nota.
@@ -152,8 +152,8 @@ Un exemple complet amb captures, de principi a fi: **[llegir el tutorial](TUTORI
 
 | Archivo | Qué es |
 |---|---|
-| `util/castellano/`, `util/valencia/`, `util/english/` | Hojas de respuestas en PDF, por idioma: sin numerar (para la clave) y packs de 30 numeradas, con 4 (A–D) y 5 opciones (A–E) |
-| `TUTORIAL_en.md`, `Tutorial_bubble_sheet_grader_en.pdf` | English tutorial (the PDF is built with `herramientas/crear_pdf_tutorial_en.py`) |
+| `util/castellano/`, `util/valencia/`, `util/english/` | Hojas de respuestas en PDF, por idioma: sin numerar (para la clave) y packs de 60 numeradas, con 4 (A–D) y 5 opciones (A–E) |
+| `TUTORIAL_en.md`, `Tutorial_bubble_sheet_grader_en.pdf` | English tutorial (the PDF is built with `herramientas/crear_pdf_tutoriales.py`) |
 | `docs/` | Versión web (se publica con GitHub Pages). Un solo código en español; las traducciones están en `docs/textos.js` y `node pruebas/idiomas.mjs` avisa si falta alguna |
 | `corrector_omr.py` | Corrector de escritorio (ventana en el navegador o consola) |
 | `idioma.py`, `textos_en.py` | Idioma del corrector de escritorio y sus textos en inglés (`python3 pruebas/test_escritorio.py` avisa si falta alguno) |
@@ -185,14 +185,15 @@ python3 corrector_omr.py --todo escaneo_completo.pdf -o notas.xlsx --penalizacio
 
 ```bash
 python3 variants.py                    # las 6 hojas sin numerar
-python3 numbered.py 30 1               # 30 hojas numeradas (castellano, A–D) desde la 1
-python3 numbered.py 30 31              # siguiente pack: hojas 31 a 60
-python3 numbered.py 30 1 va 5          # 30 fulls numerats (valencià, A–E)
-python3 numbered.py 30 1 en 4          # 30 numbered sheets (English, A–D)
+python3 numbered.py 60 1               # 60 hojas numeradas (castellano, A–D) desde la 1
+python3 numbered.py 60 61              # siguiente pack: hojas 61 a 120
+python3 numbered.py 60 1 va 5          # 60 fulls numerats (valencià, A–E)
+python3 numbered.py 60 1 en 4          # 60 numbered sheets (English, A–D)
 ```
 
 ### Historial de versiones
 
+**v1.8**: packs numerados de 60 hojas (1 a 60) en los tres idiomas, para clases de más de 30. Con listas de más de 30 nombres, el corrector pone bien los nombres aunque solo se corrijan hojas a partir de la 31. Las hojas ya impresas siguen sirviendo.
 **v1.7**: la versión web está en castellano, valenciano e inglés, según el idioma del navegador, con el mismo código para los tres; hojas de respuestas en inglés. El corrector de escritorio también está en inglés, con sus instaladores. Las hojas pasan a `util/`, en una carpeta por idioma.
 **v1.6**: hoja v1.2: código de barras del nº de hoja en la cabecera (sin QR), sin fondos grises, instrucciones nuevas (MODELO solo si lo pide el profesor/a, tachar con X); el programa lee las hojas nuevas y las antiguas. Lee fotos con esquinas fuera de la imagen (usa las marcas de los lados) y X dibujadas a mano; avisa de preguntas fuera de la foto. Varias correctas: si el alumno marca solo parte, se elige fallo, acierto, parte proporcional o ni suma ni resta. En la clave también se puede tachar con X.
 **v1.5**: revisión a fondo (visión artificial, profesorado y usabilidad). Lee lápiz 2B y tinta azul clara, hojas con una esquina tapada, papel curvado y fotos movidas; avisa de letras rodeadas, hojas en blanco, NIA incompleto y modelo sin clave; filas «No presentado» en el Excel; corrección a mano de preguntas dudosas en la web; muchos arreglos del corrector de escritorio y del instalador; instrucciones de la hoja más claras (hasta qué pregunta contestar, NIA opcional, no rodear) y nº de hoja también en bloques negros gruesos bajo el QR (se lee aunque la foto salga movida o el QR esté garabateado; las hojas antiguas se siguen leyendo igual). Más opciones de nota (nota sobre, redondeo, varias correctas «vale cualquiera») y lista de clase con los nombres en el Excel; en el móvil se puede corregir cualquier pregunta, el modelo y el nº de hoja, anular preguntas y las imágenes se guardan al recargar. Instalador para LliureX/Linux con acceso directo en el menú y el Escritorio (`corregir.sh` se prepara solo en LliureX/Ubuntu 24.04).

@@ -1,4 +1,4 @@
-BUBBLE SHEET GRADER v1.7 - Linux
+BUBBLE SHEET GRADER v1.8 - Linux
 ================================
 
 INSTALL (once, no administrator password needed):

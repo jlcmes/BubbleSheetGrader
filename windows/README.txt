@@ -1,4 +1,4 @@
-BUBBLE SHEET GRADER v1.7 - Windows
+BUBBLE SHEET GRADER v1.8 - Windows
 ==================================
 
 INSTALL (first time only, no administrator rights needed):

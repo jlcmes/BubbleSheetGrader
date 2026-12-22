@@ -7,7 +7,7 @@ $env:PYTHONIOENCODING = 'utf-8'
 $env:PYTHONUTF8 = '1'
 
 $AppName  = 'Bubble Sheet Grader'
-$Version  = '1.7'
+$Version  = '1.8'
 $Src      = Split-Path -Parent $PSScriptRoot
 $App      = Join-Path $env:LOCALAPPDATA 'BubbleSheetGrader'
 $Log      = Join-Path $env:TEMP 'BubbleSheetGrader_install.log'

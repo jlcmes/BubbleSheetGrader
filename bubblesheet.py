@@ -4,7 +4,7 @@ Generador de hojas de respuestas OMR (plantilla v1.1).
 
     python3 bubblesheet.py                         # util/castellano/Hoja_respuestas_80.pdf (castellano, A–D)
     python3 bubblesheet.py --idioma va --opciones 5 -o Full_respostes_80_ABCDE.pdf
-    python3 bubblesheet.py --numeradas 30 --desde 1 # 30 hojas numeradas con QR
+    python3 bubblesheet.py --numeradas 60 --desde 1 # 60 hojas numeradas con QR
 
 Cada ejecución guarda también layout_omr_v1.1_<n>.json, con la posición exacta de
 cada burbuja, que usa corrector_omr.py.

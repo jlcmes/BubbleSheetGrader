@@ -350,8 +350,8 @@ const TEXTOS = {
    html: {
     "Corrector Hoja de Burbujas":
       "Bubble Sheet Grader",
-    "Corrector Hoja de Burbujas<small>v1.7 · todo se procesa en tu dispositivo</small>":
-      "Bubble Sheet Grader<small>v1.7 · everything is processed on your device</small>",
+    "Corrector Hoja de Burbujas<small>v1.8 · todo se procesa en tu dispositivo</small>":
+      "Bubble Sheet Grader<small>v1.8 · everything is processed on your device</small>",
     "Preparando el lector… la primera vez tarda unos segundos (después funciona sin conexión). Puedes ir añadiendo hojas: se leerán en cuanto esté listo.":
       "Getting the reader ready… the first time takes a few seconds (after that it works offline). You can start adding sheets: they will be read as soon as it is ready.",
     "1. Añade las hojas":
@@ -777,8 +777,8 @@ const TEXTOS = {
    html: {
     "Corrector Hoja de Burbujas":
       "Corrector Hoja de Burbujas",
-    "Corrector Hoja de Burbujas<small>v1.7 · todo se procesa en tu dispositivo</small>":
-      "Corrector Hoja de Burbujas<small>v1.7 · tot es processa en el teu dispositiu</small>",
+    "Corrector Hoja de Burbujas<small>v1.8 · todo se procesa en tu dispositivo</small>":
+      "Corrector Hoja de Burbujas<small>v1.8 · tot es processa en el teu dispositiu</small>",
     "Preparando el lector… la primera vez tarda unos segundos (después funciona sin conexión). Puedes ir añadiendo hojas: se leerán en cuanto esté listo.":
       "Preparant el lector… la primera vegada tarda uns segons (després funciona sense connexió). Pots anar afegint fulls: es llegiran quan estiga a punt.",
     "1. Añade las hojas":
